@@ -42,17 +42,17 @@ function NavButton({ label, icon: Icon, isActive, onClick, badge, dot }) {
         <button
             role="tab"
             aria-selected={isActive}
-            aria-label={label}
+            aria-label={badge ? `${label}, ${badge} need attention` : label}
             onClick={onClick}
             className={`flex flex-col items-center justify-center w-full h-full gap-1 transition-colors ${isActive
-                ? 'text-[var(--color-accent)]'
+                ? 'text-accent'
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
                 }`}
         >
             <span className="relative inline-flex">
                 <Icon size={20} strokeWidth={1.75} className={`${isActive ? 'scale-110' : ''} transition-transform`} aria-hidden="true" />
                 {badge && (
-                    <span className="absolute -top-1 -right-2 min-w-[16px] h-[16px] flex items-center justify-center rounded-[var(--radius-pill)] bg-danger px-[4px] text-xs font-bold leading-none text-white">
+                    <span className="absolute -top-1.5 left-[13px] min-w-[16px] ring-2 ring-bg-primary h-[16px] flex items-center justify-center rounded-[var(--radius-pill)] bg-danger px-[4px] text-xs font-bold leading-none text-white">
                         {badge > 9 ? '9+' : badge}
                     </span>
                 )}

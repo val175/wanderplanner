@@ -53,7 +53,7 @@ export default function AddTodoModal({ isOpen, onClose, onAdd, travelers, status
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Assignee</label>
-            <Select value={todoData.assigneeId} onValueChange={v => setTodoData(prev => ({ ...prev, assigneeId: v }))}>
+            <Select aria-label="Assigned to" value={todoData.assigneeId} onValueChange={v => setTodoData(prev => ({ ...prev, assigneeId: v }))}>
               <SelectItem value="unassigned">Unassigned</SelectItem>
               {travelers.map(t => (
                 <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
@@ -62,7 +62,7 @@ export default function AddTodoModal({ isOpen, onClose, onAdd, travelers, status
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Status</label>
-            <Select value={todoData.status} onValueChange={v => setTodoData(prev => ({ ...prev, status: v }))}>
+            <Select aria-label="Status" value={todoData.status} onValueChange={v => setTodoData(prev => ({ ...prev, status: v }))}>
               <SelectItem value="not_started">
                 <span className="inline-flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-text-muted/60" />

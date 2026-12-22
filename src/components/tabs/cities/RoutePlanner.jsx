@@ -272,8 +272,9 @@ export default function RoutePlanner({ cities, trip, onOpenAdd }) {
                 {/* Inter-city leg — borderless connector, deliberately unlike the
                     itinerary's bordered transit pill on a dashed timeline. */}
                 {!isLast && (
-                  <div className="flex items-center gap-1.5 pl-4 py-0.5 text-[11px] text-text-muted/80">
+                  <div className="flex items-center gap-1.5 pl-4 py-0.5 text-[11px] text-text-muted">
                     <Select
+                      aria-label="Transit type"
                       value={city.transitEmoji || '🚆'}
                       onValueChange={v => update(city.id, { transitEmoji: v })}
                       disabled={isReadOnly}

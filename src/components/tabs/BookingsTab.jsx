@@ -1,13 +1,13 @@
+import MobileFab from '../shared/MobileFab'
 import { useState, useEffect, useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import Button from '../shared/Button'
 import Select, { SelectItem } from '../shared/Select'
 import TabHeader from '../common/TabHeader'
 import { useTripContext } from '../../context/TripContext'
+import { useUndoableDelete } from '../../hooks/useUndoableDelete'
 import { useProfiles } from '../../context/ProfileContext'
 import { ACTIONS } from '../../state/tripReducer'
 import { BOOKING_CATEGORIES } from '../../constants/tabs'
-import { hapticImpact } from '../../utils/haptics'
 import { LayoutGrid, LayoutList, Plus } from 'lucide-react'
 import { useTripTravelers } from '../../hooks/useTripTravelers'
 
@@ -25,6 +25,7 @@ const TOGGLEABLE_COLUMNS = [
 
 export default function BookingsTab() {
   const { activeTrip, dispatch, showToast, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const { currentUserProfile } = useProfiles()
   const allTravelers = useTripTravelers()
   const [filter, setFilter] = useState('all')
@@ -96,7 +97,8 @@ export default function BookingsTab() {
   }
 
   const handleDelete = (id) => {
-    dispatch({ type: ACTIONS.DELETE_BOOKING, payload: id })
+    const name = trip.bookings?.find(b => b.id === id)?.name
+    deleteWithUndo({ type: ACTIONS.DELETE_BOOKING, payload: id }, name ? `"${name}"` : 'booking')
     if (selectedBookingId === id) setSelectedBookingId(null)
   }
 
@@ -155,7 +157,7 @@ export default function BookingsTab() {
         }
         rightSlot={
           <>
-            <Select value={filter} onValueChange={setFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
+            <Select aria-label="Filter by category" value={filter} onValueChange={setFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
               {filters.map(f => (
                 <SelectItem key={f.id} value={f.id}>{f.label}</SelectItem>
               ))}
@@ -216,16 +218,7 @@ export default function BookingsTab() {
       />
 
       {/* FAB — mobile primary CTA */}
-      {!isReadOnly && createPortal(
-        <button
-          onClick={() => { hapticImpact('medium'); setIsAddModalOpen(true) }}
-          className="fixed bottom-[80px] right-4 z-40 block md:hidden bg-accent text-white rounded-full px-4 py-3 font-semibold flex items-center gap-2 min-h-11"
-        >
-          <Plus className="h-4 w-4 shrink-0" />
-          New Booking
-        </button>,
-        document.body
-      )}
+      {!isReadOnly && <MobileFab label="New Booking" onClick={() => setIsAddModalOpen(true)} />}
 
       {/* ── Content: Table or Board view ── */}
       {viewMode === 'table' ? (

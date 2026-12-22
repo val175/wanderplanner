@@ -1,3 +1,5 @@
+import { localISODate } from './helpers'
+
 /**
  * Calculate Trip Readiness Score (0-100)
  * Weighted: Bookings 40%, Todos 35%, Packing 25%
@@ -52,4 +54,22 @@ export function getReadinessBreakdown(trip) {
       total: trip.packingList?.length || 0,
     },
   }
+}
+
+/** To-dos past their due date plus unconfirmed bookings past their book-by date. */
+export function countOverdue(trip, today = localISODate()) {
+  const late = (date) => !!date && date < today
+  const todos = (trip?.todos || []).filter(t => !t.done && late(t.dueDate)).length
+  const bookings = (trip?.bookings || []).filter(b =>
+    !['confirmed', 'booked', 'cancelled'].includes(b.status) && late(b.bookByDate)).length
+  return todos + bookings
+}
+
+/** Short summary shown beside the readiness score. */
+export function getReadinessLabel(trip, today) {
+  const overdue = countOverdue(trip, today)
+  if (overdue > 0) return { text: `${overdue} overdue`, tone: 'danger' }
+  const score = calculateReadiness(trip)
+  if (score >= 100) return { text: 'Ready!', tone: 'success' }
+  return { text: score > 0 ? 'On track' : 'Not started', tone: 'neutral' }
 }

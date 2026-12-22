@@ -1,5 +1,5 @@
+import MobileFab from '../shared/MobileFab'
 import { useState, useMemo, useCallback, useEffect } from 'react'
-import { createPortal } from 'react-dom'
 import TabHeader from '../common/TabHeader'
 import Button from '../shared/Button'
 import Modal from '../shared/Modal'
@@ -185,7 +185,7 @@ export default function ItineraryTab() {
           </span>
         }
         rightSlot={
-          <div className="flex overflow-x-auto scrollbar-hide md:overflow-visible w-full md:w-auto pb-2 md:pb-0 items-center justify-end gap-2">
+          <div className="flex overflow-x-auto scrollbar-hide md:overflow-visible w-full md:w-auto pb-2 md:pb-0 items-center md:justify-end gap-2">
             <div className="flex bg-bg-secondary p-0.5 rounded-[var(--radius-md)] border border-border shrink-0 h-9">
               <button onClick={() => setViewMode('table')} className={`px-3 text-sm font-medium rounded-[var(--radius-sm)] transition-colors flex items-center gap-1.5 ${viewMode === 'table' ? 'bg-bg-card text-accent shadow-sm' : 'text-text-muted hover:text-text-secondary'}`}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
@@ -263,25 +263,17 @@ export default function ItineraryTab() {
       </Modal>
 
       {/* FABs — mobile only */}
-      {!isReadOnly && createPortal(
-        <div className="fixed bottom-24 right-4 z-40 flex flex-col gap-2 md:hidden">
-          <button onClick={() => { hapticImpact('medium'); setIsAddModalOpen(true) }} className="bg-bg-card border border-border text-text-primary rounded-full px-4 py-3 font-semibold flex items-center gap-2 text-sm">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-            Activity
-          </button>
-          <div className="animate-tab-enter stagger-2">
-            <button
-              onClick={() => { if (!atDayLimit) { hapticImpact('medium'); handleAddDay() } }}
-              disabled={atDayLimit}
-              title={atDayLimit ? `Day limit reached (${itinerary.length}/${maxDays} days)` : undefined}
-              className={`rounded-full px-4 py-3 font-semibold flex items-center gap-2 text-sm transition-opacity ${atDayLimit ? 'bg-bg-card border border-border text-text-muted opacity-50 cursor-not-allowed' : 'bg-accent text-white'}`}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-              New Day
-            </button>
-          </div>
-        </div>,
-        document.body
+      {!isReadOnly && (
+        <MobileFab
+          label="Activity"
+          onClick={() => setIsAddModalOpen(true)}
+          secondary={{
+            label: 'New Day',
+            onClick: handleAddDay,
+            disabled: atDayLimit,
+            title: atDayLimit ? `Day limit reached (${itinerary.length}/${maxDays} days)` : undefined,
+          }}
+        />
       )}
 
       {/* Activity Drawer */}

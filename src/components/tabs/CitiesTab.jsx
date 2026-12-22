@@ -1,5 +1,5 @@
+import MobileFab from '../shared/MobileFab'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 import Card from '../shared/Card'
 import EditableText from '../shared/EditableText'
 import TabHeader from '../common/TabHeader'
@@ -7,10 +7,11 @@ import CityCombobox, { resolveCity } from '../shared/CityCombobox'
 import Button from '../shared/Button'
 import Modal from '../shared/Modal'
 import { useTripContext } from '../../context/TripContext'
+import { useUndoableDelete } from '../../hooks/useUndoableDelete'
 import { ACTIONS } from '../../state/tripReducer'
 import { generateCityGuide } from '../../hooks/useAI'
 import { Plus, Check, X, Pencil } from 'lucide-react'
-import { triggerHaptic, hapticImpact } from '../../utils/haptics'
+import { triggerHaptic } from '../../utils/haptics'
 import RoutePlanner from './cities/RoutePlanner'
 
 function AddCityModal({ isOpen, onClose, onAdd }) {
@@ -73,6 +74,7 @@ function AddCityModal({ isOpen, onClose, onAdd }) {
 
 function CityRow({ city, isEditing, editData, onEditChange, onStartEdit, onSave, onCancel }) {
   const { activeTrip, dispatch, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const [loading, setLoading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
 
@@ -265,8 +267,7 @@ function CityRow({ city, isEditing, editData, onEditChange, onStartEdit, onSave,
             </button>
             <button
               onClick={() => {
-                triggerHaptic('medium')
-                dispatch({ type: ACTIONS.DELETE_CITY, payload: city.id })
+                deleteWithUndo({ type: ACTIONS.DELETE_CITY, payload: city.id }, city.city)
               }}
               className="text-text-muted hover:text-danger transition-colors p-1.5"
               title="Delete City"
@@ -283,6 +284,7 @@ function CityRow({ city, isEditing, editData, onEditChange, onStartEdit, onSave,
 // ── Mobile Card ─────────────────────────────────────────────────────────────
 function CityMobileCard({ city }) {
   const { activeTrip, dispatch, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const [loading, setLoading] = useState(false)
 
   const needsInspiration = !(city.weather || city.currencyTip || city.mustDo)
@@ -324,9 +326,9 @@ function CityMobileCard({ city }) {
             </div>
             {!isReadOnly && (
               <button
-                onClick={() => { triggerHaptic('medium'); dispatch({ type: ACTIONS.DELETE_CITY, payload: city.id }) }}
-                className="p-1 text-text-muted hover:text-danger transition-colors shrink-0"
-                title="Delete City"
+                onClick={() => { deleteWithUndo({ type: ACTIONS.DELETE_CITY, payload: city.id }, city.city) }}
+                className="touch-target p-1 text-text-muted hover:text-danger transition-colors shrink-0"
+                aria-label={`Delete ${city.city}`}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
               </button>
@@ -450,16 +452,7 @@ export default function CitiesTab() {
       />
 
       {/* FAB — mobile only */}
-      {!isReadOnly && createPortal(
-        <button
-          onClick={() => { hapticImpact('medium'); setIsAddModalOpen(true) }}
-          className="fixed bottom-24 right-4 z-40 block md:hidden bg-accent text-white rounded-full px-4 py-3 font-semibold flex items-center gap-2"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-          New City
-        </button>,
-        document.body
-      )}
+      {!isReadOnly && <MobileFab label="New City" onClick={() => setIsAddModalOpen(true)} />}
 
       {/* ── Route view ── */}
       {cityView === 'route' && (

@@ -1,5 +1,5 @@
+import MobileFab from '../shared/MobileFab'
 import { useState, useMemo, useCallback, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Pencil } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Checkbox from '@radix-ui/react-checkbox'
@@ -19,6 +19,7 @@ import Modal from '../shared/Modal'
 import EditableText from '../shared/EditableText'
 import Select, { SelectItem } from '../shared/Select'
 import { useTripContext } from '../../context/TripContext'
+import { useUndoableDelete } from '../../hooks/useUndoableDelete'
 import { ACTIONS } from '../../state/tripReducer'
 import AvatarCircle from '../shared/AvatarCircle'
 import { useTripTravelers } from '../../hooks/useTripTravelers'
@@ -65,7 +66,7 @@ function AddPackingModal({ isOpen, onClose, onAdd, defaultAssignee }) {
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Category</label>
-            <Select value={itemData.category} onValueChange={v => setItemData(prev => ({ ...prev, category: v }))}>
+            <Select aria-label="Category" value={itemData.category} onValueChange={v => setItemData(prev => ({ ...prev, category: v }))}>
               {CATEGORIES.map(c => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.emoji} {c.label}
@@ -303,6 +304,7 @@ function QtyStepper({ value, onChange, disabled }) {
     <div className="flex items-center gap-1 justify-center">
       <button
         onClick={() => !disabled && onChange(Math.max(1, value - 1))}
+        aria-label="Decrease quantity"
         className={`w-5 h-5 flex items-center justify-center rounded-[5px] bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors ${disabled ? 'opacity-50 cursor-default' : ''}`}
         disabled={value <= 1 || disabled}
       >
@@ -312,6 +314,7 @@ function QtyStepper({ value, onChange, disabled }) {
       <span className="text-sm font-medium tabular-nums min-w-[1.25rem] text-center">{value}</span>
       <button
         onClick={() => !disabled && onChange(value + 1)}
+        aria-label="Increase quantity"
         className={`w-5 h-5 flex items-center justify-center rounded-[5px] bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors ${disabled ? 'opacity-50 cursor-default' : ''}`}
         disabled={disabled}
       >
@@ -455,6 +458,7 @@ function AssigneePill({ value, packedBy, isPacked, onChange, tripTravelers, reso
 // ── Main Packing Tab ────────────────────────────────────────────────────────
 export default function PackingTab() {
   const { activeTrip, dispatch, showToast, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const { currentUserProfile, resolveProfile } = useProfiles()
   const [celebration, setCelebration] = useState(0)
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -528,9 +532,9 @@ export default function PackingTab() {
   }, [dispatch])
 
   const onDelete = useCallback((id) => {
-    triggerHaptic('medium')
-    dispatch({ type: ACTIONS.DELETE_PACKING_ITEM, payload: id })
-  }, [dispatch])
+    const name = items.find(i => i.id === id)?.name
+    deleteWithUndo({ type: ACTIONS.DELETE_PACKING_ITEM, payload: id }, name ? `"${name}"` : 'item')
+  }, [deleteWithUndo, items])
 
   const onAdd = useCallback((data) => {
     dispatch({ type: ACTIONS.ADD_PACKING_ITEM, payload: data })
@@ -752,7 +756,7 @@ export default function PackingTab() {
         }
         rightSlot={
           <>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
+            <Select aria-label="Filter by category" value={categoryFilter} onValueChange={setCategoryFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
               {filters.map(f => (
                 <SelectItem key={f.id} value={f.id}>
                   {f.label === 'All' ? 'All Items' : f.label}
@@ -818,16 +822,7 @@ export default function PackingTab() {
 
 
       {/* FAB — mobile only */}
-      {!isReadOnly && createPortal(
-        <button
-          onClick={() => { hapticImpact('medium'); setIsAddModalOpen(true) }}
-          className="fixed bottom-24 right-4 z-40 block md:hidden bg-accent text-white rounded-full px-4 py-3 font-semibold flex items-center gap-2"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-          New Item
-        </button>,
-        document.body
-      )}
+      {!isReadOnly && <MobileFab label="New Item" onClick={() => setIsAddModalOpen(true)} />}
 
       {/* ── Mobile card view ── */}
       <div className="flex flex-col gap-3 md:hidden">

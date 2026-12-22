@@ -828,6 +828,7 @@ export default function WanderMapTab() {
                                 <div className="h-px bg-border/50 mx-2 my-0.5" />
                                 <div className="mx-1.5 my-1">
                                     <Select
+                                        aria-label="Filter by day"
                                         value={filterDayId || 'all'}
                                         onValueChange={val => { hapticSelection(); setFilterDayId(val === 'all' ? null : val); }}
                                         size="sm"

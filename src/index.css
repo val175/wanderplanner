@@ -78,7 +78,7 @@ body {
 
   --color-text-primary: #1A1A18;
   --color-text-secondary: #3D3929;
-  --color-text-muted: #9B9A93;
+  --color-text-muted: #6B6A62;
   --color-text-inverse: #FAF9F5;
 
   --color-border: #E0DDD6;
@@ -88,6 +88,14 @@ body {
   --color-info: #6A9BCC;
   --color-warning: #D4A72C;
   --color-danger: #C15F3C;
+
+  /* Text versions of the colours above. The fills are too light to read as small
+     text; these reach 4.5:1 on cards and on the canvas. */
+  --text-color-accent: #B04E2A;
+  --text-color-success: #566940;
+  --text-color-info: #33678F;
+  --text-color-warning: #856206;
+  --text-color-danger: #AD4E2C;
 
   --color-concert-dark: #141413;
   --color-concert-red: #8B0000;
@@ -153,7 +161,13 @@ body {
 
   --color-text-primary: #FAF9F5;
   --color-text-secondary: #D4D1C7;
-  --color-text-muted: #706E67;
+  --color-text-muted: #A5A39A;
+
+  --text-color-accent: #E08B6E;
+  --text-color-success: #9DB282;
+  --text-color-info: #8DB4DC;
+  --text-color-warning: #D4A72C;
+  --text-color-danger: #E98F70;
 
   --color-border: #363430;
   --color-border-strong: #46443E;
@@ -655,9 +669,18 @@ body {
 /* Elements that are hidden until hover should be visible on touch devices */
 @media (hover: none) {
   .hover-reveal,
-  .group-hover\:opacity-100 {
+  .opacity-0[class*=":opacity-100"]:not(.pointer-events-none, .invisible, .inset-0) {
     opacity: 1 !important;
+    filter: none !important;
+    scale: 1 !important;
   }
+}
+
+/* …and when reached with the keyboard */
+.opacity-0[class*=":opacity-100"]:is(:focus-visible, :has(:focus-visible)) {
+  opacity: 1;
+  filter: none;
+  scale: 1;
 }
 
 /* ─── Reduced Motion ─── */

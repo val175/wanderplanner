@@ -2,23 +2,25 @@ import { useState, useMemo, useEffect, Fragment } from 'react'
 import Card from '../../shared/Card'
 import EditableText from '../../shared/EditableText'
 import DatePicker from '../../shared/DatePicker'
-import ConfirmDialog from '../../shared/ConfirmDialog'
 import Select, { SelectItem } from '../../shared/Select'
 import { MapPin } from 'lucide-react'
 import { useTripContext } from '../../../context/TripContext'
 import { ACTIONS } from '../../../state/tripReducer'
 import { formatDate } from '../../../utils/helpers'
 import { COUNTRY_TIMEZONE, getUTCOffsetHours, applyTimezoneOffset, FLIGHT_ACTIVITY_PATTERNS, FLIGHT_EMOJIS } from '../../../utils/timezones'
-import { triggerHaptic } from '../../../utils/haptics'
+import { useMediaQuery } from '../../../hooks/useMediaQuery'
+import { useUndoableDelete } from '../../../hooks/useUndoableDelete'
 import { GLOBAL_CATEGORIES } from '../../../constants/categories'
 import { calculateTransitConflict } from '../../../utils/tripGeo'
-import { CAT_THEME_CLASSES, getActivityAccent, getLocationDetails, getConflicts } from './itineraryUtils'
+import DayActivityList from './DayActivityList'
+import { getActivityAccent, getLocationDetails, getConflicts } from './itineraryUtils'
 
 export default function DayGroupTable({ day, itinerary, onReorderDay, trip, resolveLocation, isResolving, setActiveSearchActivity, onOpenDrawer, onViewOnMap }) {
   const { dispatch, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const [expanded, setExpanded] = useState(true)
   const [dragOverGroup, setDragOverGroup] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const [highlightedActivityId, setHighlightedActivityId] = useState(null)
 
   useEffect(() => {
@@ -113,25 +115,20 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
         }
       }}
     >
-      <ConfirmDialog
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => dispatch({ type: ACTIONS.REMOVE_DAY, payload: day.id })}
-        title={`Remove Day ${day.dayNumber}?`}
-        message="This will permanently delete this day and all its activities. Cannot be undone."
-        confirmLabel="Remove Day"
-        danger
-      />
-
       {/* Group Header */}
-      <div className="group/day relative flex items-center justify-between py-2 mb-2">
-        <div className="flex items-center gap-2">
-          <div className="group-drag-handle cursor-grab active:cursor-grabbing text-text-muted opacity-20 hover:opacity-100 transition-opacity mr-2">⠿</div>
-          <button onClick={() => setExpanded(!expanded)} className="text-text-muted hover:text-text-primary transition-colors text-lg w-5 flex justify-center bg-bg-card border border-border/20 rounded">
+      <div className="group/day relative flex items-start md:items-center justify-between gap-2 py-2 mb-2">
+        <div className="flex items-start md:items-center gap-2 min-w-0">
+          <div className="group-drag-handle hidden md:block cursor-grab active:cursor-grabbing text-text-muted opacity-20 hover:opacity-100 transition-opacity mr-2">⠿</div>
+          <button
+            onClick={() => setExpanded(!expanded)}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} Day ${day.dayNumber}`}
+            className="touch-target shrink-0 text-text-muted hover:text-text-primary transition-colors text-lg w-5 flex justify-center bg-bg-card border border-border/20 rounded"
+          >
             <span className={`transform transition-transform ${expanded ? 'rotate-90' : ''}`}>›</span>
           </button>
-          <div className="flex flex-col ml-2">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col ml-2 min-w-0">
+            <div className="flex flex-wrap items-baseline md:items-center gap-x-2">
               <span className="font-heading font-semibold text-text-primary text-base whitespace-nowrap text-balance">Day {day.dayNumber}:</span>
               <span className="font-heading font-semibold text-text-primary text-base whitespace-nowrap text-balance">{day.date ? formatDate(day.date, 'weekday') : ''}</span>
               <EditableText
@@ -156,10 +153,10 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs font-medium text-text-muted">
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-bg-secondary/30">
+        <div className="flex items-center gap-2 md:gap-4 shrink-0 text-xs font-medium text-text-muted">
+          <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded bg-bg-secondary/30">
             <span className="text-danger">📍</span>
-            {day.activities?.length || 0} activities/locations
+            {day.activities?.length || 0} {day.activities?.length === 1 ? 'activity' : 'activities'}
           </div>
           {(() => {
             const count = day.activities?.length || 0
@@ -170,7 +167,8 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
           {!isReadOnly && (
             <div className="flex gap-2">
               <button
-                onClick={() => { (day.activities?.length > 0) ? setConfirmDelete(true) : dispatch({ type: ACTIONS.REMOVE_DAY, payload: day.id }) }}
+                onClick={() => deleteWithUndo({ type: ACTIONS.REMOVE_DAY, payload: day.id }, `Day ${day.dayNumber}`)}
+                aria-label={`Delete Day ${day.dayNumber}`}
                 className="text-text-muted hover:text-danger px-2 opacity-0 group-hover/day:opacity-100 transition-opacity"
                 title="Delete Day"
               >
@@ -183,7 +181,15 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
 
       {/* Grid Content */}
       {expanded && (
-        <Card className="border border-border overflow-hidden shadow-none">
+        <Card padding="p-0 md:p-5" className="border border-border overflow-hidden shadow-none">
+          {isMobile ? (
+            <DayActivityList
+              day={day}
+              isReadOnly={isReadOnly}
+              onOpen={activity => onOpenDrawer({ activityId: activity.id, dayId: day.id })}
+              onDelete={deleteWithUndo}
+            />
+          ) : (
           <div className="w-full overflow-x-auto overflow-y-visible scrollbar-thin">
             <table className="w-full text-left border-collapse table-fixed min-w-[600px] text-sm">
               <thead>
@@ -254,9 +260,9 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
                             <span className="text-sm text-text-primary font-semibold block truncate">{activity.name || 'Untitled'}</span>
                             <div className="flex flex-col gap-0.5 mt-0.5">
                               <span className="text-xs text-text-muted font-medium truncate uppercase tracking-tight">{location.label || '—'}</span>
-                              <span className="text-xs text-text-muted/60 font-medium">{activity.duration || 60} mins</span>
+                              <span className="text-xs text-text-muted font-medium">{activity.duration || 60} mins</span>
                               {(location.rating != null || location.openingHours || location.isOpenNow != null) && (
-                                <span className="text-xs text-text-muted/70 font-medium truncate">
+                                <span className="text-xs text-text-muted font-medium truncate">
                                   {location.rating != null && `⭐ ${location.rating}`}
                                   {location.reviewCount != null && ` · ${location.reviewCount.toLocaleString()} reviews`}
                                   {location.isOpenNow != null && ` · ${location.isOpenNow ? 'Open now' : 'Closed now'}`}
@@ -270,13 +276,13 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
                             ) && (() => {
                               const bodyTime = applyTimezoneOffset(activity.time, bodyClockOffsetHours)
                               return bodyTime ? (
-                                <span className="inline-flex items-center gap-1 mt-0.5 text-xs text-text-muted/60 italic select-none">
+                                <span className="inline-flex items-center gap-1 mt-0.5 text-xs text-text-muted italic select-none">
                                   (that's {bodyTime} your body time 🧟)
                                 </span>
                               ) : null
                             })()}
                             {activity.notes && (
-                              <span className="text-xs text-text-muted/80 italic block mt-1 truncate">{activity.notes}</span>
+                              <span className="text-xs text-text-muted italic block mt-1 truncate">{activity.notes}</span>
                             )}
                           </div>
                         </td>
@@ -317,7 +323,7 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
                             {!isReadOnly && (
                               <button
                                 data-no-drawer
-                                onClick={() => { triggerHaptic('medium'); dispatch({ type: ACTIONS.DELETE_ACTIVITY, payload: { dayId: day.id, activityId: activity.id } }) }}
+                                onClick={() => { deleteWithUndo({ type: ACTIONS.DELETE_ACTIVITY, payload: { dayId: day.id, activityId: activity.id } }, `"${activity.name || 'activity'}"`) }}
                                 className="text-text-muted hover:text-danger p-2 inline-flex"
                                 title="Delete"
                               >
@@ -350,6 +356,7 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
                               <div className="flex items-center gap-3">
                                 <div className={`inline-flex items-center gap-1.5 text-xs font-medium text-text-muted bg-bg-secondary/30 border border-border/50 rounded-full pl-1.5 pr-2.5 py-0.5 hover:border-text-primary transition-all duration-150 relative z-10 ${!activity.transit ? 'opacity-0 group-hover/transit:opacity-100' : ''}`}>
                                   <Select
+                                    aria-label="Transit type"
                                     value={activity.transitEmoji || '🚕'}
                                     onValueChange={v => dispatch({ type: ACTIONS.UPDATE_ACTIVITY, payload: { dayId: day.id, activityId: activity.id, updates: { transitEmoji: v } } })}
                                     disabled={isReadOnly}
@@ -399,6 +406,7 @@ export default function DayGroupTable({ day, itinerary, onReorderDay, trip, reso
               </tbody>
             </table>
           </div>
+          )}
         </Card>
       )}
     </div>

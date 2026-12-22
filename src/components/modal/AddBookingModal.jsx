@@ -329,6 +329,7 @@ export default function AddBookingModal({ isOpen, onClose, initialCategory }) {
                   Category
                 </label>
                 <Select
+                  aria-label="Category"
                   value={form.category}
                   onValueChange={v => setForm(p => ({ ...p, category: v }))}
                 >
@@ -411,6 +412,7 @@ export default function AddBookingModal({ isOpen, onClose, initialCategory }) {
                   Category
                 </label>
                 <Select
+                  aria-label="Category"
                   value={reviewForm.category}
                   onValueChange={v => setReviewForm(p => ({ ...p, category: v }))}
                 >
@@ -424,6 +426,7 @@ export default function AddBookingModal({ isOpen, onClose, initialCategory }) {
                   Status
                 </label>
                 <Select
+                  aria-label="Status"
                   value={reviewForm.status}
                   onValueChange={v => setReviewForm(p => ({ ...p, status: v }))}
                 >

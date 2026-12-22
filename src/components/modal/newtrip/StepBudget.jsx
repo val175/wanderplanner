@@ -25,7 +25,7 @@ export default function StepBudget({ form, setForm }) {
 
       <div>
         <label className="block text-sm font-medium text-text-secondary mb-1.5">Currency</label>
-        <Select value={form.currency} onValueChange={v => setForm(f => ({ ...f, currency: v }))} size="lg">
+        <Select aria-label="Currency" value={form.currency} onValueChange={v => setForm(f => ({ ...f, currency: v }))} size="lg">
           {CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code} — {c.name}</SelectItem>)}
         </Select>
       </div>

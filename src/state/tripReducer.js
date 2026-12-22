@@ -7,6 +7,8 @@ import { votingCases } from './slices/votingSlice'
 import { citiesCases } from './slices/citiesSlice'
 import { tripCrudCases } from './slices/tripCrudSlice'
 import { documentCases } from './slices/documentSlice'
+import { updateTrip } from './reducerUtils'
+import { mergeTrip } from '../utils/tripMerge'
 
 // ─── Action Types ────────────────────────────────────────────────────────────
 export const ACTIONS = {
@@ -18,6 +20,7 @@ export const ACTIONS = {
   DUPLICATE_TRIP: 'DUPLICATE_TRIP',
   REFRESH_TRAVELER_SNAPSHOT: 'REFRESH_TRAVELER_SNAPSHOT',
   RENAME_TRIP: 'RENAME_TRIP',
+  UNDO_TRIP_ACTION: 'UNDO_TRIP_ACTION',
 
   // Navigation
   SET_TAB: 'SET_TAB',
@@ -176,9 +179,17 @@ const allCases = {
   ...documentCases,
 }
 
+// Reverses one earlier action and keeps every edit made since, by anyone.
+// payload: { before, action } — the trip as it was, and the action to reverse
+function undoTripAction(state, { before, action }) {
+  const after = tripReducer({ activeTripId: before.id, trips: { [before.id]: before } }, action).trips[before.id]
+  return updateTrip(state, before.id, current => mergeTrip(after, before, current))
+}
+
 // ─── Root reducer ─────────────────────────────────────────────────────────────
 export function tripReducer(state, action) {
   const { type, payload } = action
+  if (type === ACTIONS.UNDO_TRIP_ACTION) return undoTripAction(state, payload)
   const handler = allCases[type]
   if (handler) return handler(state, payload)
   return state

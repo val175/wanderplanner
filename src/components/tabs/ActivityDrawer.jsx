@@ -23,6 +23,7 @@ import { generateId } from '../../utils/helpers'
 function CategorySelect({ value, onChange, disabled }) {
   return (
     <Select
+      aria-label="Category"
       value={value || 'other'}
       onValueChange={v => { hapticSelection(); onChange(v) }}
       disabled={disabled}

@@ -1,11 +1,10 @@
+import MobileFab from '../shared/MobileFab'
 import { useState, useMemo, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
 import { GLOBAL_CATEGORIES } from '../../constants/categories'
 import Card from '../shared/Card'
 import Button from '../shared/Button'
 import { useTripContext } from '../../context/TripContext'
 import { useProfiles } from '../../context/ProfileContext'
-import { hapticImpact } from '../../utils/haptics'
 import IdeaExtractorModal from '../modal/IdeaExtractorModal'
 import ConfirmDialog from '../shared/ConfirmDialog'
 import Select, { SelectItem } from '../shared/Select'
@@ -147,7 +146,7 @@ export default function VotingTab() {
           {/* Toolbar */}
           <div className={`transition-all duration-300 flex flex-col md:flex-row md:items-center justify-end border-b border-border pb-4 mb-2 relative gap-2 ${isCreatingPoll ? '-mt-2' : ''}`}>
             <div className="flex overflow-x-auto scrollbar-hide md:overflow-visible w-full md:w-auto pb-2 md:pb-0 items-center gap-2">
-              <Select value={filter} onValueChange={setFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
+              <Select aria-label="Filter by category" value={filter} onValueChange={setFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
                 <SelectItem value="all">All Categories</SelectItem>
                 {GLOBAL_CATEGORIES.map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>{cat.emoji} {cat.label}</SelectItem>
@@ -176,14 +175,7 @@ export default function VotingTab() {
           </div>
 
           {/* Mobile FAB */}
-          {createPortal(
-            <button onClick={() => { hapticImpact('medium'); setShowIdeaExtractor(true) }}
-              className="fixed bottom-24 right-4 z-40 block md:hidden bg-accent text-white rounded-full px-4 py-3 font-semibold flex items-center gap-2">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-              Extract Idea
-            </button>,
-            document.body
-          )}
+          <MobileFab label="Extract Idea" onClick={() => setShowIdeaExtractor(true)} />
         </div>
 
         {/* Idea Pool */}

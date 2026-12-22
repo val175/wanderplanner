@@ -85,7 +85,7 @@ export default function NotificationBell({ myUid, className = '' }) {
           {notifications.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <p className="text-sm text-text-muted">No mentions yet.</p>
-              <p className="text-xs text-text-muted/60 mt-1">Type @ in a comment to tag a wanderer.</p>
+              <p className="text-xs text-text-muted mt-1">Type @ in a comment to tag a wanderer.</p>
             </div>
           ) : (
             <div className="overflow-y-auto max-h-80 divide-y divide-border/40">

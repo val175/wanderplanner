@@ -13,6 +13,7 @@ import { popoverSurfaceClass } from './surfaceStyles'
      embedding inside pills, table rows, and other compact contexts
    - className: applied to the trigger button
    - disabled
+   - aria-label: what is being chosen (screen readers read the value on its own)
 ───────────────────────────────────────────────────────────── */
 
 const sizeClasses = {
@@ -50,13 +51,14 @@ export default function Select({
   bare = false,
   className = '',
   disabled = false,
+  'aria-label': ariaLabel,
 }) {
   const triggerCls = bare
     ? `${bareTriggerCls} ${className}`
     : `${baseTriggerCls} ${sizeClasses[size]} ${className}`
   return (
     <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled}>
-      <RadixSelect.Trigger className={triggerCls}>
+      <RadixSelect.Trigger className={triggerCls} aria-label={ariaLabel}>
         <RadixSelect.Value placeholder={placeholder ?? <span className="text-text-muted">Select…</span>} />
         <RadixSelect.Icon asChild>
           <svg width={bare ? 9 : 12} height={bare ? 9 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor"

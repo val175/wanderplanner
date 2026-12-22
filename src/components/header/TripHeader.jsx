@@ -11,7 +11,7 @@ import ConfirmDialog from '../shared/ConfirmDialog'
 import { useTripContext } from '../../context/TripContext'
 import { useProfiles } from '../../context/ProfileContext'
 import { ACTIONS } from '../../state/tripReducer'
-import { calculateReadiness } from '../../utils/readiness'
+import { calculateReadiness, getReadinessLabel } from '../../utils/readiness'
 import { getTripStatus } from '../../utils/tripStatus'
 import { formatDateRange, formatCurrency, daysBetween } from '../../utils/helpers'
 import { useCountdown } from '../../hooks/useCountdown'
@@ -333,7 +333,7 @@ function TripTitleEditor({ trip, onRename, onEmojiChange }) {
           </h1>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-            className="shrink-0 text-text-muted mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="hidden md:block shrink-0 text-text-muted mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
             aria-hidden="true">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -673,6 +673,7 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
   if (!activeTrip) return null
 
   const trip = activeTrip
+  const readinessLabel = getReadinessLabel(trip)
   const tripStatus = getTripStatus(trip.startDate, trip.endDate)
   const destinations = trip.destinations || []
 
@@ -749,7 +750,6 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
 
               {/* Mobile main actions: Status, Bell, Search, Dots */}
               <div className="flex items-center gap-1 lg:hidden">
-                <StatusBadge />
                 <NotificationBell myUid={myUid} />
                 <button
                   onClick={() => window.dispatchEvent(new CustomEvent('open-global-search'))}
@@ -763,13 +763,14 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
             </div>
 
             {/* Row 2 (Mobile): Travelers + Dates */}
-            <div className="flex lg:hidden items-center justify-start gap-4 px-0.5 pl-10 md:pl-0">
+            <div className="flex lg:hidden items-center justify-start gap-4 px-0.5 pl-10 md:pl-0 min-w-0">
                <div className="flex items-center min-w-0">
                   <TravelerPicker trip={trip} travelerProfiles={travelerProfiles} dispatch={dispatch} isReadOnly={isReadOnly} />
                </div>
                <div className="shrink-0">
                   <DateRangeEditor trip={trip} dispatch={dispatch} isReadOnly={isReadOnly} />
                </div>
+               {statusLabel !== 'Upcoming' && <StatusBadge />}
             </div>
 
             {/* Meta row (desktop): Dates · Cities · Wanderers — full trip identity strip */}
@@ -800,8 +801,8 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
                 {/* Nights planned — trip rollup */}
                 {nightsLabel && (
                   <>
-                    <span className="hidden lg:inline opacity-40 text-xs shrink-0">·</span>
-                    <span className="hidden lg:inline-flex shrink-0 items-center gap-1 text-sm text-text-muted tabular-nums whitespace-nowrap">
+                    <span className="hidden 2xl:inline opacity-40 text-xs shrink-0">·</span>
+                    <span className="hidden 2xl:inline-flex shrink-0 items-center gap-1 text-sm text-text-muted tabular-nums whitespace-nowrap">
                       <span aria-hidden="true">🌙</span>{nightsLabel}
                     </span>
                   </>
@@ -810,8 +811,8 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
                 {/* Total spend — trip rollup */}
                 {totalSpent > 0 && (
                   <>
-                    <span className="hidden lg:inline opacity-40 text-xs shrink-0">·</span>
-                    <span className="hidden lg:inline-flex shrink-0 items-center gap-1 text-sm font-medium text-text-secondary tabular-nums whitespace-nowrap" title="Total logged spend">
+                    <span className="hidden 2xl:inline opacity-40 text-xs shrink-0">·</span>
+                    <span className="hidden 2xl:inline-flex shrink-0 items-center gap-1 text-sm font-medium text-text-secondary tabular-nums whitespace-nowrap" title="Total logged spend">
                       {formatCurrency(Math.round(totalSpent), trip.currency)}
                     </span>
                   </>
@@ -834,9 +835,11 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
                 </span>
                 {/* Readiness quality · Countdown on one line */}
                 <div className="flex items-center gap-1.5">
-                  <span className={`text-[11px] font-semibold leading-tight whitespace-nowrap ${readiness >= 100 ? 'text-success' : 'text-text-primary/70'}`}>
-                    {readiness >= 100 ? 'Ready!' : 'On Track'}
-                  </span>
+                  {effectiveStatus !== 'completed' && effectiveStatus !== 'archived' && (
+                    <span className={`text-[11px] font-semibold leading-tight whitespace-nowrap ${{ success: 'text-success', danger: 'text-danger' }[readinessLabel.tone] || 'text-text-secondary'}`}>
+                      {readinessLabel.text}
+                    </span>
+                  )}
                 {tripStatus === 'upcoming' && trip.startDate && (
                     <>
                       <span className="text-text-muted/40 text-[11px]">·</span>
@@ -860,7 +863,7 @@ export default function TripHeader({ onOpenSidebar, isMobile }) {
               aria-label="Search"
             >
               <SearchIcon size={16} />
-              <kbd className="hidden sm:inline-flex px-1 py-0.5 rounded text-[10px] font-sans font-semibold bg-bg-card border border-border text-text-muted/70">
+              <kbd className="hidden sm:inline-flex px-1 py-0.5 rounded text-[10px] font-sans font-semibold bg-bg-card border border-border text-text-muted">
                 ⌘K
               </kbd>
             </button>

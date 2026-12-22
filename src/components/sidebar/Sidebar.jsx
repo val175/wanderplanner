@@ -227,7 +227,7 @@ export default function Sidebar({ isMobile, isOpen, onNewTrip }) {
               <p className="text-sm font-semibold text-text-primary truncate leading-tight">
                 {currentUserProfile?.name || user?.displayName || 'Traveler'}
               </p>
-              <p className="text-[10px] font-medium truncate leading-none mt-0.5" style={{ color: currentLevel.frameColor }}>
+              <p className="text-xs font-medium text-text-muted truncate leading-tight mt-0.5">
                 {currentLevel.emoji} {currentLevel.title} · Lvl {currentLevel.level}
               </p>
             </div>
@@ -236,8 +236,8 @@ export default function Sidebar({ isMobile, isOpen, onNewTrip }) {
           {/* XP bar — full tracker with numbers, per user preference */}
           <div className="mt-3">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[9px] font-bold text-text-muted uppercase tracking-widest">XP Progress</span>
-              <span className="text-[9px] font-semibold tabular-nums" style={{ color: currentLevel.frameColor }}>
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">XP Progress</span>
+              <span className="text-[10px] font-semibold text-text-muted tabular-nums">
                 {nextLevel ? `${xpProgress.current} / ${xpProgress.needed} XP` : '✨ Max Level'}
               </span>
             </div>

@@ -3,13 +3,14 @@ import { MapPin } from 'lucide-react'
 import EditableText from '../../shared/EditableText'
 import TimePicker from '../../shared/TimePicker'
 import { useTripContext } from '../../../context/TripContext'
+import { useUndoableDelete } from '../../../hooks/useUndoableDelete'
 import { ACTIONS } from '../../../state/tripReducer'
 import { formatDate } from '../../../utils/helpers'
-import { triggerHaptic } from '../../../utils/haptics'
 import { CAT_THEME_CLASSES, getCategoryTheme, getLocationDetails } from './itineraryUtils'
 
 export default function KanbanColumn({ day, trip, resolveLocation, isResolving, setActiveSearchActivity, onOpenDrawer, onViewOnMap }) {
   const { dispatch, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const [dragOverCol, setDragOverCol] = useState(false)
   const [highlightedActivityId, setHighlightedActivityId] = useState(null)
 
@@ -146,7 +147,7 @@ export default function KanbanColumn({ day, trip, resolveLocation, isResolving, 
                       )}
                       {!isReadOnly && (
                         <button
-                          onClick={() => { triggerHaptic('medium'); dispatch({ type: ACTIONS.DELETE_ACTIVITY, payload: { dayId: day.id, activityId: activity.id } }) }}
+                          onClick={() => { deleteWithUndo({ type: ACTIONS.DELETE_ACTIVITY, payload: { dayId: day.id, activityId: activity.id } }, `"${activity.name || 'activity'}"`) }}
                           className="p-1 rounded hover:bg-bg-hover transition-colors text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                           title="Delete"
                         >
@@ -160,7 +161,7 @@ export default function KanbanColumn({ day, trip, resolveLocation, isResolving, 
                     {location.label || 'Unknown'} • {activity.duration || 60}m
                   </div>
                   {(location.rating != null || location.openingHours || location.isOpenNow != null) && (
-                    <div className="text-[10px] text-text-muted/70 font-medium truncate">
+                    <div className="text-[10px] text-text-muted font-medium truncate">
                       {location.rating != null && `⭐ ${location.rating}`}
                       {location.reviewCount != null && ` · ${location.reviewCount.toLocaleString()} reviews`}
                       {location.isOpenNow != null && ` · ${location.isOpenNow ? 'Open now' : 'Closed now'}`}
@@ -205,7 +206,7 @@ export default function KanbanColumn({ day, trip, resolveLocation, isResolving, 
         })}
 
         {(!day.activities || day.activities.length === 0) && (
-          <div className="h-full min-h-[100px] flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted/60 italic">
+          <div className="h-full min-h-[100px] flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted italic">
             Drop items here
           </div>
         )}

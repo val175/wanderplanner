@@ -1,8 +1,10 @@
 import { useState, useRef } from 'react'
 import { useTripContext } from '../context/TripContext'
+import { useUndoableDelete } from './useUndoableDelete'
 import { useProfiles } from '../context/ProfileContext'
 import { ACTIONS } from '../state/tripReducer'
 import { generateId } from '../utils/helpers'
+import { getCategory } from '../constants/categories'
 import { triggerHaptic } from '../utils/haptics'
 
 /**
@@ -11,6 +13,7 @@ import { triggerHaptic } from '../utils/haptics'
  */
 export function useVoting() {
   const { activeTrip, dispatch, showToast } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const { currentUserProfile, awardXp } = useProfiles()
   const votedPollsRef = useRef(new Set())
 
@@ -38,8 +41,8 @@ export function useVoting() {
   const globalVetoesRemaining = Math.max(0, 1 - totalVetoesUsedByMe)
 
   const handleDeleteIdea = (ideaId) => {
-    dispatch({ type: ACTIONS.DELETE_IDEA, payload: ideaId })
-    showToast('Idea removed')
+    const title = ideas.find(i => i.id === ideaId)?.title
+    deleteWithUndo({ type: ACTIONS.DELETE_IDEA, payload: ideaId }, title ? `"${title}"` : 'idea')
   }
 
   const handleUpdateIdea = (ideaId, updates) => {
@@ -65,6 +68,8 @@ export function useVoting() {
   const handleCreatePoll = () => {
     if (selectedIdeaIds.size < 2 || !pollTitle.trim()) return
     const selectedOptions = ideas.filter(i => selectedIdeaIds.has(i.id)).map(idea => ({
+      // Keep the whole idea, so cancelling the poll returns it intact
+      ...idea,
       id: idea.id || generateId(),
       title: idea.title || 'Untitled',
       emoji: idea.emoji || '✨',
@@ -139,7 +144,7 @@ export function useVoting() {
       payload: {
         name: winningOption.title || winningOption.sourceName || 'Untitled Proposal Winner',
         provider: winningOption.sourceName || '',
-        category: (winningOption.type === 'lodging' ? 'hotel' : (winningOption.type === 'activity' ? 'experience' : 'custom')),
+        category: getCategory(winningOption.type).id,
         providerLink: winningOption.url || '',
       }
     })

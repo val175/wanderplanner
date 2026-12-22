@@ -58,6 +58,7 @@ function StatusPill({ value, onChange, disabled }) {
 
     return (
         <Select
+            aria-label="Status"
             value={value}
             onValueChange={onChange}
             disabled={disabled}
@@ -80,6 +81,7 @@ function TypeDropdown({ value, onChange, disabled }) {
 
     return (
         <Select
+            aria-label="Category"
             value={value}
             onValueChange={onChange}
             disabled={disabled}
@@ -229,7 +231,7 @@ export default function BookingsTable({
                             {label || '—'}
                         </span>
                         {val && typeof val === 'object' && (
-                            <span className="text-[10px] text-text-muted/70 truncate block">
+                            <span className="text-[10px] text-text-muted truncate block">
                                 {val.rating != null ? `⭐ ${val.rating}` : ''}
                                 {val.reviewCount != null ? ` · ${val.reviewCount.toLocaleString()} reviews` : ''}
                             </span>
@@ -322,16 +324,19 @@ export default function BookingsTable({
                             )
                         }
                         return (
-                            <Card key={booking.id} className="p-3 border border-border cursor-pointer" onClick={() => onRowClick?.(booking)}>
+                            <Card key={booking.id} padding="p-3">
                                 {/* HEADER */}
                                 <div className="flex items-start justify-between gap-2 mb-2">
-                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <button
+                                        onClick={() => onRowClick?.(booking)}
+                                        className="flex items-center gap-2 flex-1 min-w-0 min-h-11 text-left focus-ring rounded-[var(--radius-sm)]"
+                                    >
                                         <span className="text-xl shrink-0">{categoryConfig.emoji}</span>
                                         <div className="min-w-0">
                                             <p className="font-semibold text-[13px] text-text-primary truncate">{booking.name || 'Untitled'}</p>
-                                            <p className="text-[11px] text-text-muted mt-0.5">{getBookingScopeLabel(booking)}</p>
+                                            <p className="text-[11px] text-text-muted mt-0.5">{getBookingScopeLabel(booking, allTravelers)}</p>
                                         </div>
-                                    </div>
+                                    </button>
                                     <div className="flex items-center gap-2 shrink-0" onClick={e => e.stopPropagation()}>
                                         <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${status.colors}`}>
                                             {status.label}

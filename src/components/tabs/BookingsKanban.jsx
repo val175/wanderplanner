@@ -82,7 +82,7 @@ function KanbanColumn({ id, title, bookings, currency, onRowClick, isMobile, isE
                             ))}
                         </SortableContext>
                         {bookings.length === 0 && (
-                            <div className="h-20 flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted/60 italic">
+                            <div className="h-20 flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted italic">
                                 Drop here or add a booking
                             </div>
                         )}
@@ -117,7 +117,7 @@ function KanbanColumn({ id, title, bookings, currency, onRowClick, isMobile, isE
                     ))}
                 </SortableContext>
                 {bookings.length === 0 && (
-                    <div className="h-full min-h-[100px] flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted/60 italic">
+                    <div className="h-full min-h-[100px] flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted italic">
                         Drop here
                     </div>
                 )}

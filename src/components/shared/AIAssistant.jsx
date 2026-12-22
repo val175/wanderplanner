@@ -945,7 +945,7 @@ export default function AIAssistant() {
           Hidden while the mobile chat sheet is open. */}
       {!isSidebarMode && !(isMobile && effectiveOpen) && (
         <div className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-4 md:bottom-[24px] md:right-[24px] z-50 group">
-          <div className="pointer-events-none absolute right-full mr-3 top-1/2 -translate-y-1/2 opacity-0 scale-95 transition-all duration-150 ease-out group-hover:opacity-100 group-hover:scale-100">
+          <div className="hidden md:block pointer-events-none absolute right-full mr-3 top-1/2 -translate-y-1/2 opacity-0 scale-95 transition-all duration-150 ease-out group-hover:opacity-100 group-hover:scale-100">
             <div className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-border bg-bg-card px-5 py-2 text-sm text-text-primary shadow-none whitespace-nowrap">
               Chat with <span className="wanda-serif">Wanda</span>
             </div>
@@ -963,7 +963,7 @@ export default function AIAssistant() {
               }
             }}
             aria-label="Open Wanda"
-            className={`h-14 w-14 rounded-full border border-accent bg-accent text-text-inverse flex items-center justify-center text-xl transition-colors hover:bg-accent-hover shadow-none ${shouldPulseButton ? 'wanda-trigger-pulse' : ''}`}
+            className={`h-12 w-12 md:h-14 md:w-14 rounded-full border border-accent bg-accent text-text-inverse flex items-center justify-center text-xl transition-colors hover:bg-accent-hover shadow-none ${shouldPulseButton ? 'wanda-trigger-pulse' : ''}`}
           >
             <span className="wanda-wiggle">🪄</span>
           </button>

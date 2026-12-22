@@ -535,6 +535,7 @@ export default function BookingDrawer({ booking, currency, onUpdate, onClose, is
                         <Label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Status</Label>
                         <div className="w-full">
                           <Select
+                            aria-label="Status"
                             value={migrateStatus(booking.status)}
                             onValueChange={val => { hapticSelection(); onUpdate(booking.id, { status: val }, actorId) }}
                             disabled={isReadOnly}
@@ -556,6 +557,7 @@ export default function BookingDrawer({ booking, currency, onUpdate, onClose, is
                       <div className="bg-bg-secondary/40 border border-border/40 rounded-[var(--radius-md)] p-3 flex flex-col gap-1.5">
                         <Label className="text-[10px] uppercase tracking-wider text-text-muted font-bold">Category</Label>
                         <Select
+                          aria-label="Category"
                           value={booking.category || BOOKING_CATEGORIES[0].id}
                           onValueChange={val => { hapticSelection(); onUpdate(booking.id, { category: val }, actorId) }}
                           disabled={isReadOnly}

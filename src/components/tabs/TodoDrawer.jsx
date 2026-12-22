@@ -19,6 +19,7 @@ function TodoStatusSelect({ value, onChange, disabled }) {
 
   return (
     <Select
+      aria-label="Status"
       value={value}
       onValueChange={v => { hapticSelection(); onChange(v) }}
       disabled={disabled}

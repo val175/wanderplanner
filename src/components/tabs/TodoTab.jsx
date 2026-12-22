@@ -1,11 +1,12 @@
+import MobileFab from '../shared/MobileFab'
 import { useState, useCallback } from 'react'
-import { createPortal } from 'react-dom'
 import { DndContext, DragOverlay, closestCorners, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import Card from '../shared/Card'
 import CelebrationEffect from '../shared/CelebrationEffect'
 import Button from '../shared/Button'
 import { useTripContext } from '../../context/TripContext'
+import { useUndoableDelete } from '../../hooks/useUndoableDelete'
 import { useProfiles } from '../../context/ProfileContext'
 import { ACTIONS } from '../../state/tripReducer'
 import { TODO_STATUSES } from '../../constants/tabs'
@@ -24,6 +25,7 @@ import {
 
 export default function TodoTab() {
   const { activeTrip, dispatch, showToast, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const { currentUserProfile, resolveProfile, awardXp } = useProfiles()
   const [celebration, setCelebration] = useState(0)
   const [isGenerating, setIsGenerating] = useState(false)
@@ -112,7 +114,7 @@ export default function TodoTab() {
       }
     } catch (err) {
       console.error(err)
-      showToast('Wanda failed to generate checklist.')
+      showToast('Wanda failed to generate checklist.', 'error')
     } finally {
       setIsGenerating(false)
     }
@@ -188,7 +190,7 @@ export default function TodoTab() {
           </div>
         }
         rightSlot={
-          <div className="flex overflow-x-auto scrollbar-hide md:overflow-visible pb-2 md:pb-0 items-center gap-2 shrink-0">
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-2">
             <button
               onClick={() => setHideCompleted(prev => !prev)}
               className={`h-9 text-sm font-semibold px-3 rounded-[var(--radius-sm)] border transition-colors flex items-center gap-1.5 shrink-0 ${hideCompleted ? 'bg-bg-card border-border text-text-primary' : 'bg-transparent border-transparent text-text-muted hover:text-text-secondary hover:bg-bg-secondary'}`}
@@ -243,16 +245,7 @@ export default function TodoTab() {
       />
 
       {/* FAB — mobile only */}
-      {!isReadOnly && createPortal(
-        <button
-          onClick={() => { hapticImpact('medium'); setIsAddModalOpen(true) }}
-          className="fixed bottom-24 right-4 z-40 block md:hidden bg-accent text-white rounded-full px-4 py-3 font-semibold flex items-center gap-2"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-          To Do
-        </button>,
-        document.body
-      )}
+      {!isReadOnly && <MobileFab label="To Do" onClick={() => setIsAddModalOpen(true)} />}
 
       {viewMode === 'board' ? (
         <DndContext
@@ -311,7 +304,7 @@ export default function TodoTab() {
               <EmptyState
                 emoji="✅"
                 title="No tasks yet."
-                subtitle="Add your first to-do above."
+                subtitle="Add your first to-do, or let Wanda draft a checklist."
                 action={
                   <Button variant="secondary" size="sm" onClick={handleGenerateChecklist} disabled={isGenerating}>
                     {isGenerating ? 'Generating...' : '🪄 Generate with Wanda'}
@@ -325,7 +318,7 @@ export default function TodoTab() {
                   key={todo.id}
                   todo={todo}
                   onClick={() => handleTodoClick(todo.id)}
-                  onDelete={() => dispatch({ type: ACTIONS.DELETE_TODO, payload: todo.id })}
+                  onDelete={() => deleteWithUndo({ type: ACTIONS.DELETE_TODO, payload: todo.id }, `"${todo.text}"`)}
                   onUpdate={(updates) => dispatch({ type: ACTIONS.UPDATE_TODO, payload: { id: todo.id, updates } })}
                   resolveProfile={resolveProfile}
                   tripTravelers={tripTravelers}
@@ -353,7 +346,7 @@ export default function TodoTab() {
                     <EmptyState
                       emoji="✅"
                       title="No tasks yet."
-                      subtitle="Add your first to-do above."
+                      subtitle="Add your first to-do, or let Wanda draft a checklist."
                       action={
                         <Button variant="secondary" size="sm" onClick={handleGenerateChecklist} disabled={isGenerating}>
                           {isGenerating ? 'Generating...' : '🪄 Generate with Wanda'}
@@ -370,7 +363,7 @@ export default function TodoTab() {
                         onToggle={() => handleToggle(todo.id)}
                         onStatusChange={(next) => handleStatusChange(todo.id, next)}
                         onUpdate={(updates) => dispatch({ type: ACTIONS.UPDATE_TODO, payload: { id: todo.id, updates } })}
-                        onDelete={() => dispatch({ type: ACTIONS.DELETE_TODO, payload: todo.id })}
+                        onDelete={() => deleteWithUndo({ type: ACTIONS.DELETE_TODO, payload: todo.id }, `"${todo.text}"`)}
                         onDeepLink={handleDeepLink}
                         resolveProfile={resolveProfile}
                         tripTravelers={tripTravelers}

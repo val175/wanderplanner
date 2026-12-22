@@ -319,7 +319,7 @@ export default function ReceiptScannerModal({ isOpen, onClose }) {
                                     <circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
                                 </svg>
                             </div>
-                            <Select value={payerId} onValueChange={setPayerId} size="lg">
+                            <Select aria-label="Paid by" value={payerId} onValueChange={setPayerId} size="lg">
                                 {travelerProfiles?.map(p => (
                                     <SelectItem key={p.uid || p.id} value={p.uid || p.id}>
                                         {p.name}{p.uid === currentUserProfile?.uid ? ' (you)' : ''}
@@ -343,7 +343,7 @@ export default function ReceiptScannerModal({ isOpen, onClose }) {
                                             />
                                             <div className="flex gap-2">
                                                 <div className="flex-1">
-                                                    <Select value={item.category} onValueChange={v => updateItem(idx, 'category', v)} size="sm" className="text-xs">
+                                                    <Select aria-label="Category" value={item.category} onValueChange={v => updateItem(idx, 'category', v)} size="sm" className="text-xs">
                                                         {activeTrip.budget?.map(c => <SelectItem key={c.id} value={c.name}>{c.emoji} {c.name}</SelectItem>)}
                                                     </Select>
                                                 </div>

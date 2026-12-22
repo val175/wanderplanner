@@ -9,6 +9,7 @@ import DatePicker from '../../shared/DatePicker'
 import Select, { SelectItem } from '../../shared/Select'
 import { TODO_STATUSES } from '../../../constants/tabs'
 import { ACTIONS } from '../../../state/tripReducer'
+import { useUndoableDelete } from '../../../hooks/useUndoableDelete'
 import { triggerHaptic } from '../../../utils/haptics'
 import { formatDate } from '../../../utils/helpers'
 
@@ -49,6 +50,7 @@ export function TodoStatusSelect({ value, onChange, disabled }) {
   const current = TODO_STATUSES.find(s => s.id === value) || TODO_STATUSES[0]
   return (
     <Select
+      aria-label="Status"
       value={value}
       onValueChange={v => { triggerHaptic('light'); onChange(v) }}
       disabled={disabled}
@@ -427,6 +429,7 @@ export function SortableTodoItem(props) {
 // Bug fix: onTodoClick is now passed as a prop instead of referencing a parent-scope variable
 export function BoardStatusColumn({ status, statusTodos, canDrag, isReadOnly, dispatch, handleToggle, handleStatusChange, handleDeepLink, onTodoClick, resolveProfile, tripTravelers, currentUserProfile }) {
   const { setNodeRef, isOver } = useDroppable({ id: status.id, data: { type: 'Status', status } })
+  const deleteWithUndo = useUndoableDelete()
 
   return (
     <div ref={setNodeRef} className={`flex flex-col flex-shrink-0 w-72 bg-bg-secondary/20 border rounded-[var(--radius-lg)] p-2 transition-colors ${isOver ? 'border-accent/50 bg-accent/5' : 'border-border'}`}>
@@ -446,7 +449,7 @@ export function BoardStatusColumn({ status, statusTodos, canDrag, isReadOnly, di
               onToggle={() => handleToggle(todo.id)}
               onStatusChange={(next) => handleStatusChange(todo.id, next)}
               onUpdate={(updates) => dispatch({ type: ACTIONS.UPDATE_TODO, payload: { id: todo.id, updates } })}
-              onDelete={() => dispatch({ type: ACTIONS.DELETE_TODO, payload: todo.id })}
+              onDelete={() => deleteWithUndo({ type: ACTIONS.DELETE_TODO, payload: todo.id }, `"${todo.text}"`)}
               onDeepLink={handleDeepLink}
               resolveProfile={resolveProfile}
               tripTravelers={tripTravelers}
@@ -457,7 +460,7 @@ export function BoardStatusColumn({ status, statusTodos, canDrag, isReadOnly, di
           ))}
         </SortableContext>
         {statusTodos.length === 0 && (
-          <div className="h-full min-h-[100px] flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted/60 italic">
+          <div className="h-full min-h-[100px] flex items-center justify-center border-2 border-dashed border-border/40 rounded-[var(--radius-md)] text-xs text-text-muted italic">
             Drop here
           </div>
         )}

@@ -1,11 +1,12 @@
+import MobileFab from '../shared/MobileFab'
 import { useState, useMemo, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
 import ReceiptScannerModal from '../modal/ReceiptScannerModal'
 import Modal from '../shared/Modal'
 import Card from '../shared/Card'
 import TabHeader from '../common/TabHeader'
 import EditableText from '../shared/EditableText'
 import { useTripContext } from '../../context/TripContext'
+import { useUndoableDelete } from '../../hooks/useUndoableDelete'
 import { useProfiles } from '../../context/ProfileContext'
 import { ACTIONS } from '../../state/tripReducer'
 import { formatCurrency, formatDate, daysBetween } from '../../utils/helpers'
@@ -20,7 +21,7 @@ import { calculateBalances, simplifyDebts, buildSplits } from '../../utils/split
 import { useTripTravelers } from '../../hooks/useTripTravelers'
 import Select, { SelectItem } from '../shared/Select'
 import { hapticImpact } from '../../utils/haptics'
-import { Plus, Check, X, Pencil } from 'lucide-react'
+import { Plus, Check, X, Pencil, Camera } from 'lucide-react'
 import { GLOBAL_CATEGORIES, CATEGORY_MAP } from '../../constants/categories'
 
 const SMALL_SETTLE_COPY = [
@@ -147,7 +148,7 @@ function AddExpenseModal({ isOpen, onClose, onAdd, travelers, categories, curren
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Category</label>
-            <Select value={expenseData.category} onValueChange={v => setExpenseData(prev => ({ ...prev, category: v }))}>
+            <Select aria-label="Category" value={expenseData.category} onValueChange={v => setExpenseData(prev => ({ ...prev, category: v }))}>
               {categories.map(c => (
                 <SelectItem key={c.id} value={c.name}>{c.emoji} {c.name}</SelectItem>
               ))}
@@ -158,7 +159,7 @@ function AddExpenseModal({ isOpen, onClose, onAdd, travelers, categories, curren
 
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Paid By</label>
-          <Select value={expenseData.paidBy} onValueChange={v => setExpenseData(prev => ({ ...prev, paidBy: v }))}>
+          <Select aria-label="Paid by" value={expenseData.paidBy} onValueChange={v => setExpenseData(prev => ({ ...prev, paidBy: v }))}>
             {travelers.map(t => (
               <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
             ))}
@@ -283,6 +284,7 @@ const inputCls = 'w-full px-2 py-1.5 text-sm bg-bg-input border border-border ro
 // ── Consolidated Budget Health Card ───────────────────────────────────────────
 function BudgetHealthCard({ budget, totals, currency, isReadOnly, viewMode, onViewModeChange, travelerCount }) {
   const { dispatch } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const multiplier = viewMode === 'group' ? (travelerCount || 1) : 1
   const displayMax = totals.max * multiplier
   const displayActual = viewMode === 'per-person'
@@ -426,14 +428,15 @@ function BudgetHealthCard({ budget, totals, currency, isReadOnly, viewMode, onVi
                       dispatch({ type: ACTIONS.UPDATE_BUDGET_CATEGORY, payload: { id: cat.id, updates: { max: isNaN(n) ? 0 : n } } })
                     }}
                     placeholder="0"
-                    className="text-[10px] text-text-muted/60 font-medium"
+                    className="text-[10px] text-text-muted font-medium"
                     inputClassName="w-20"
                     readOnly={isReadOnly}
                     displayValue={catDisplayMax > 0 ? `/${formatCurrency(Math.round(catDisplayMax), currency)}` : '/Set limit'}
                   />
                   {!isReadOnly && (
                     <button
-                      onClick={() => dispatch({ type: ACTIONS.DELETE_BUDGET_CATEGORY, payload: cat.id })}
+                      onClick={() => deleteWithUndo({ type: ACTIONS.DELETE_BUDGET_CATEGORY, payload: cat.id }, cat.name)}
+                      aria-label={`Delete ${cat.name}`}
                       className="opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 blur-sm group-hover:blur-none transition-all duration-150 ease-out p-1 text-text-muted hover:text-danger"
                     >
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
@@ -460,7 +463,7 @@ function BudgetHealthCard({ budget, totals, currency, isReadOnly, viewMode, onVi
             <div className="flex flex-col gap-2.5 mb-2">
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">Pick Category</label>
-                <Select value={newCategoryId || 'none'} onValueChange={v => setNewCategoryId(v === 'none' ? '' : v)}>
+                <Select aria-label="Category" value={newCategoryId || 'none'} onValueChange={v => setNewCategoryId(v === 'none' ? '' : v)}>
                   <SelectItem value="none">Select a category...</SelectItem>
                   {GLOBAL_CATEGORIES.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.emoji} {c.label}</SelectItem>
@@ -775,10 +778,12 @@ function SpendingLogTable({ spendingLog, budget, travelers, currency, onAdd, onD
       {/* ── Mobile card view ── */}
       <div className="flex flex-col gap-3 md:hidden">
         {sortedAndFiltered.length === 0 && (
-          <p className="text-center text-[13px] text-text-muted py-6 text-balance">
-            {search ? `No results for "${search}"` : 'No expenses yet — tap + Log Expense to add one'}
-          </p>
-
+          <EmptyState
+            compact
+            emoji="🧾"
+            title={search ? `No results for "${search}"` : 'No expenses yet'}
+            subtitle={search ? 'Try another word.' : 'Log what you spend to see balances and budget health.'}
+          />
         )}
         {sortedAndFiltered.map(entry => {
           const catEmoji = budget.find(c => c.name === entry.category)?.emoji || '💸'
@@ -911,6 +916,7 @@ function SpendingLogTable({ spendingLog, budget, travelers, currency, onAdd, onD
                   </td>
                   <td className="py-2 px-2">
                     <Select
+                      aria-label="Category"
                       value={editData.category}
                       onValueChange={v => setEditData(p => ({ ...p, category: v }))}
                       size="sm"
@@ -1027,6 +1033,7 @@ function SpendingLogTable({ spendingLog, budget, travelers, currency, onAdd, onD
 // ── Main BudgetTab ─────────────────────────────────────────────────────────────
 export default function BudgetTab() {
   const { activeTrip, dispatch, isReadOnly } = useTripContext()
+  const deleteWithUndo = useUndoableDelete()
   const travelers = useTripTravelers()
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -1070,7 +1077,8 @@ export default function BudgetTab() {
   }
 
   const handleDeleteSpending = (id) => {
-    dispatch({ type: ACTIONS.DELETE_SPENDING, payload: id })
+    const name = (trip.spendingLog || []).find(e => e.id === id)?.description
+    deleteWithUndo({ type: ACTIONS.DELETE_SPENDING, payload: id }, name ? `"${name}"` : 'expense')
   }
 
   const tripDays = useMemo(
@@ -1120,7 +1128,7 @@ export default function BudgetTab() {
         }
         rightSlot={
           <div className="flex overflow-x-auto scrollbar-hide md:overflow-visible w-full md:w-auto pb-2 md:pb-0 items-center gap-2">
-            <Select value={categoryFilter} onValueChange={setCategoryFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
+            <Select aria-label="Filter by category" value={categoryFilter} onValueChange={setCategoryFilter} className="!w-auto min-w-[140px] shrink-0" size="sm">
               <SelectItem value="all">All Categories</SelectItem>
               {budget.map(cat => (
                 <SelectItem key={cat.id} value={cat.name}>
@@ -1145,7 +1153,7 @@ export default function BudgetTab() {
                   onClick={() => setShowScanModal(true)}
                   variant="secondary"
                   size="sm"
-                  className="shrink-0"
+                  className="shrink-0 !hidden md:!inline-flex"
                 >
                   Extract Receipt
                 </Button>
@@ -1165,24 +1173,12 @@ export default function BudgetTab() {
       />
 
       {/* FAB — mobile only */}
-      {!isReadOnly && createPortal(
-        <div className="fixed bottom-24 right-4 z-40 md:hidden flex flex-col-reverse items-end gap-2">
-          <button
-            onClick={() => { hapticImpact('medium'); setIsAddModalOpen(true) }}
-            className="bg-accent text-white rounded-full px-4 py-3 font-semibold flex items-center gap-2 shadow-lg"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-            Log Expense
-          </button>
-          <button
-            onClick={() => { hapticImpact('light'); setShowScanModal(true) }}
-            className="bg-bg-card border border-border text-text-secondary rounded-full px-4 py-3 font-semibold flex items-center gap-2 shadow-md text-sm"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            Extract Receipt
-          </button>
-        </div>,
-        document.body
+      {!isReadOnly && (
+        <MobileFab
+          label="Log Expense"
+          onClick={() => setIsAddModalOpen(true)}
+          secondary={{ label: 'Extract Receipt', icon: Camera, iconOnly: true, onClick: () => setShowScanModal(true) }}
+        />
       )}
 
       <ReceiptScannerModal

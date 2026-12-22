@@ -253,9 +253,9 @@ function DestinationsCell({ trip, onTabSwitch }) {
         </div>
       ) : (
         <>
-          <div className={showScroll ? 'max-h-[232px] overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent' : ''}>
+          <div tabIndex={showScroll ? 0 : undefined} className={showScroll ? 'max-h-[232px] overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent' : ''}>
             {dests.map((dest, i) => (
-              <div key={dest.city || i} className="flex items-center gap-3 px-4 py-3 border-t border-border/40">
+              <div key={`${dest.city}-${i}`} className="flex items-center gap-3 px-4 py-3 border-t border-border/40">
                 <span className="text-xl">{dest.flag || '📍'}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-text-primary font-heading truncate text-balance">{dest.city}</p>
@@ -324,7 +324,7 @@ function buildAttentionItems(trip) {
   if (!hasFlights && (trip.destinations?.length || 0) > 1) {
     items.push({ id: 'missing-flights', urgency: URGENCY_MED, icon: '✈️', title: 'No flights added yet', subtitle: 'Add to Bookings', tab: 'bookings' })
   }
-  const hasHotel = (trip.bookings || []).some(b => b.category === 'hotel')
+  const hasHotel = (trip.bookings || []).some(b => b.category === 'lodging' || b.category === 'hotel')
   if (!hasHotel) {
     items.push({ id: 'missing-hotels', urgency: URGENCY_MED, icon: '🏨', title: 'No accommodation yet', subtitle: 'Add to Bookings', tab: 'bookings' })
   }
