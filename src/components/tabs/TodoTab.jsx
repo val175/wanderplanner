@@ -155,9 +155,8 @@ export default function TodoTab() {
       const insertAt = activeIndex < overIndex ? overIndex - 1 : overIndex
       newTodos.splice(insertAt, 0, moved)
     } else {
-      const [moved] = newTodos.splice(activeIndex, 1)
-      moved.status = targetStatusId
-      moved.done = targetStatusId === 'done'
+      const [previous] = newTodos.splice(activeIndex, 1)
+      const moved = { ...previous, status: targetStatusId, done: targetStatusId === 'done' }
       if (over.data?.current?.sortable) {
         const overIndex = newTodos.findIndex(t => t.id === over.id)
         newTodos.splice(overIndex >= 0 ? overIndex : newTodos.length, 0, moved)

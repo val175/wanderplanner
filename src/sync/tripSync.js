@@ -15,7 +15,7 @@
  *   isOnline()
  * `version` is the trip's server write time in ms (0 if unknown).
  */
-import { changedFields, mergeTrip, withDocuments } from '../utils/tripMerge'
+import { changedFields, copyForSync, mergeTrip, withDocuments } from '../utils/tripMerge'
 
 const SAVE_DELAY_MS = 1000
 const APPLY_DELAY_MS = 300
@@ -42,8 +42,6 @@ export function createTripSync({ io, getState, userId, applyRemote, onError = ()
     return Object.keys(state.trips).filter(id => {
       const base = state.syncBase?.[id]
       if (!base) return true
-      const docs = state.documentsByTrip?.[id]
-      if (state.trips[id] === base && (!docs || docs === base.documents)) return false
       return Object.keys(changedFields(base, localTrip(state, id))).length > 0
     })
   }
@@ -86,9 +84,9 @@ export function createTripSync({ io, getState, userId, applyRemote, onError = ()
 
   async function save(id) {
     const state = getState()
-    const sent = localTrip(state, id)
+    if (!state.trips[id] || state.trips[id].deletedAt) return
+    const sent = copyForSync(localTrip(state, id)) // must not follow later edits
     const base = state.syncBase?.[id]
-    if (!sent || sent.deletedAt) return
 
     // These writes aren't awaited: offline they only resolve on reconnect
     if (!base) {

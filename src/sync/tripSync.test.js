@@ -110,6 +110,15 @@ describe('tripSync', () => {
     expectEveryoneHas('ben1010', 'ben1060', 'ben1080', 'ben1100', 'visa')
   })
 
+  it('saves a change even if code mutated the trip object in place', async () => {
+    const [todo] = ann.state.trips.t1.todos
+    todo.status = 'done'
+    ann.dispatch('SET_TODOS', [todo])
+    await settle()
+    expect(server.trip.todos[0].status).toBe('done')
+    expect(ben.state.trips.t1.todos[0].status).toBe('done')
+  })
+
   it('writes only the fields that changed when offline', async () => {
     const queue = vi.fn(async () => {})
     const offline = createClient({ ...server, listen: server.listen, transact: null, write: queue }, 'ann', { online: () => false })

@@ -1,7 +1,7 @@
 import { generateId, cloneDeep } from '../../utils/helpers'
 import { updateTrip } from '../reducerUtils'
 import { getEffectiveStatus } from '../../utils/tripStatus'
-import { deepEqual, mergeTrip, normalizeTrip, withDocuments } from '../../utils/tripMerge'
+import { copyForSync, deepEqual, mergeTrip, normalizeTrip, withDocuments } from '../../utils/tripMerge'
 
 export const tripCrudCases = {
   SET_ACTIVE_TRIP: (state, payload) =>
@@ -135,7 +135,8 @@ export const tripCrudCases = {
           documentsByTrip[id] = next.documents
         }
       }
-      syncBase[id] = remote
+      // A copy, so that code mutating a trip in place can't alter its base too
+      syncBase[id] = copyForSync(remote)
     })
     deletedIds.forEach(id => {
       delete mergedTrips[id]

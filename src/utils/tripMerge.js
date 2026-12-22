@@ -116,12 +116,12 @@ export function withDocuments(trip, documents) {
   return { ...trip, documents: documents || trip.documents || {} }
 }
 
-/** Drops `undefined` values, which Firestore rejects. */
-export function stripUndefined(value) {
-  if (Array.isArray(value)) return value.map(v => (v === undefined ? null : stripUndefined(v)))
+/** Deep copy without `undefined` values, which Firestore rejects. */
+export function copyForSync(value) {
+  if (Array.isArray(value)) return value.map(v => (v === undefined ? null : copyForSync(v)))
   if (!isPlainObject(value)) return value
   return Object.fromEntries(
-    Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => [k, stripUndefined(v)])
+    Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => [k, copyForSync(v)])
   )
 }
 
@@ -130,6 +130,6 @@ export function changedFields(prev, next) {
   return Object.fromEntries(
     Object.keys(next)
       .filter(key => next[key] !== undefined && !deepEqual(prev[key], next[key]))
-      .map(key => [key, stripUndefined(next[key])])
+      .map(key => [key, copyForSync(next[key])])
   )
 }
