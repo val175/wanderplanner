@@ -2,7 +2,8 @@ import * as cheerio from 'cheerio'
 import { generateObject } from 'ai'
 import { z } from 'zod'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
+import { safeFetch } from './_safeFetch.js'
 import { setCorsHeaders } from './_cors.js'
 
 const MAX_TEXT_CHARS = 45000
@@ -47,8 +48,7 @@ async function scrapeItineraryUrl(rawUrl) {
     throw new Error('Only http:// and https:// URLs are supported.')
   }
 
-  const response = await fetch(parsedUrl.toString(), {
-    redirect: 'follow',
+  const response = await safeFetch(parsedUrl.toString(), {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -95,12 +95,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' })
 
   try {
-    const authHeader = req.headers.authorization || req.headers.Authorization
-    try {
-      await verifyFirebaseToken(authHeader)
-    } catch {
-      return res.status(401).json({ error: 'Unauthorized' })
-    }
+    const denied = await denyRequest(req, 'extract-itinerary')
+    if (denied) return res.status(denied.status).json({ error: denied.error })
 
     const { text, url, filename, tripContext } = req.body || {}
     if (!text?.trim() && !url?.trim()) {

@@ -261,10 +261,16 @@ export function useFirestoreTrips(userId) {
       // Step 1 — the join. This is the ONLY write security rules allow a
       // non-member to make: append your own uid to memberIds/travelerIds.
       // arrayUnion keeps the diff minimal so the rule's affectedKeys check passes.
-      await updateDoc(tripRef, {
-        memberIds: arrayUnion(userId),
-        travelerIds: arrayUnion(userId),
-      })
+      const join = { memberIds: arrayUnion(userId), travelerIds: arrayUnion(userId) }
+      try {
+        // Rules check this against the trip's shareId as proof we hold the invite
+        await updateDoc(tripRef, { ...join, joinedWithShareId: pendingInvite.shareId })
+      } catch (err) {
+        if (err?.code !== 'permission-denied') throw err
+        // Rules deployed before 2026-12 reject the extra field. Remove this
+        // fallback once the current firestore.rules are live.
+        await updateDoc(tripRef, join)
+      }
 
       // Step 2 — now a member, read the full trip.
       const tripSnap = await getDoc(tripRef)

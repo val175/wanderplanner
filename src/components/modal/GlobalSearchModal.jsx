@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Search, X, Plane, Receipt, Vote, CalendarDays, Ticket, ListChecks, Wallet } from 'lucide-react'
+import { auth } from '../../firebase/config'
 import { useTripContext } from '../../context/TripContext'
 import { ACTIONS } from '../../state/tripReducer'
 import { TAB_CONFIG } from '../../constants/tabs'
@@ -265,9 +266,10 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
         })),
       }
 
+      const token = await auth.currentUser.getIdToken()
       const res = await fetch('https://wanderplan-rust.vercel.app/api/semantic-search', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ query, trip: minifiedTrip })
       })
       if (!res.ok) throw new Error('Failed AI search')

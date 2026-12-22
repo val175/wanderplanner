@@ -34,13 +34,16 @@ service cloud.firestore {
       }
       // A non-member may update a trip ONLY if:
       //  • sharing is enabled on the trip (shareId is set), and
-      //  • the update touches nothing but memberIds/travelerIds, and
+      //  • they prove they hold the invite by writing that shareId to
+      //    joinedWithShareId — knowing the trip id alone is not enough, and
+      //  • the update touches nothing else but memberIds/travelerIds, and
       //  • the only id added to either list is their own uid.
       function isJoiningViaShareLink() {
         return isSignedIn()
           && resource.data.get('shareId', null) is string
+          && request.resource.data.get('joinedWithShareId', null) == resource.data.shareId
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['memberIds', 'travelerIds'])
+               .hasOnly(['memberIds', 'travelerIds', 'joinedWithShareId'])
           && request.resource.data.memberIds.hasAll(memberIds())
           && request.resource.data.memberIds.removeAll(memberIds())
                .hasOnly([request.auth.uid])
@@ -66,7 +69,9 @@ service cloud.firestore {
       allow create, update: if isSignedIn()
         && request.auth.uid in
            get(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
-             .data.get('memberIds', []);
+             .data.get('memberIds', [])
+        // An existing link can't be repointed at another trip
+        && (resource == null || resource.data.tripId == request.resource.data.tripId);
       allow delete: if isSignedIn()
         && request.auth.uid in
            get(/databases/$(database)/documents/trips/$(resource.data.tripId))

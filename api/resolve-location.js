@@ -2,7 +2,7 @@
 import { generateText, stepCountIs } from 'ai'
 import { z } from 'zod'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { getCorsHeaders } from './_cors.js'
 
 export const config = {
@@ -411,12 +411,10 @@ export default async function handler(req) {
     }
 
     try {
-        const authHeader = req.headers.get('Authorization') || req.headers.get('authorization')
-        try {
-            await verifyFirebaseToken(authHeader)
-        } catch (authError) {
-            return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-                status: 401,
+        const denied = await denyRequest(req, 'resolve-location', 60)
+        if (denied) {
+            return new Response(JSON.stringify({ error: denied.error }), {
+                status: denied.status,
                 headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
             })
         }

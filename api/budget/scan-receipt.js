@@ -1,7 +1,7 @@
 import { generateObject } from 'ai'
 import { z } from 'zod'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { verifyFirebaseToken } from '../_auth.js'
+import { denyRequest } from '../_auth.js'
 import { setCorsHeaders } from '../_cors.js'
 
 const receiptSchema = z.object({
@@ -25,11 +25,8 @@ export default async function handler(req, res) {
     }
 
     try {
-        const authHeader = req.headers.authorization || req.headers['authorization']
-        const userPayload = await verifyFirebaseToken(authHeader)
-        if (!userPayload) {
-            return res.status(401).json({ error: 'Unauthorized' })
-        }
+        const denied = await denyRequest(req, 'scan-receipt')
+        if (denied) return res.status(denied.status).json({ error: denied.error })
 
         const { imageBase64 } = req.body
         if (!imageBase64) {

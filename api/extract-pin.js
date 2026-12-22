@@ -6,7 +6,8 @@ import { generateObject } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { z } from 'zod'
 import * as cheerio from 'cheerio'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
+import { safeFetch } from './_safeFetch.js'
 import { setCorsHeaders } from './_cors.js'
 
 // Mimic a real browser to avoid bot-blocking on travel sites
@@ -66,12 +67,8 @@ export default async function handler(req, res) {
     if (req.method === 'OPTIONS') return res.status(200).end()
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' })
 
-    const authHeader = req.headers.authorization || req.headers.Authorization
-    try {
-        await verifyFirebaseToken(authHeader)
-    } catch {
-        return res.status(401).json({ error: 'Unauthorized' })
-    }
+    const denied = await denyRequest(req, 'extract-pin')
+    if (denied) return res.status(denied.status).json({ error: denied.error })
 
     try {
         const url = extractUrl((req.body || {}).url)
@@ -141,7 +138,7 @@ export default async function handler(req, res) {
             // ── Branch B: Generic URL — TripAdvisor, Airbnb, Booking.com, blogs, etc. ─
             // Attempt 1: direct scrape with browser-like headers
             try {
-                const htmlRes = await fetch(url, { headers: BROWSER_HEADERS, redirect: 'follow' })
+                const htmlRes = await safeFetch(url, { headers: BROWSER_HEADERS })
                 resolvedUrl = htmlRes.url || url
                 if (htmlRes.ok) {
                     const html = await htmlRes.text()

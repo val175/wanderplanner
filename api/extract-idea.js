@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio'
 import { callOpenRouter } from './_openrouter.js'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
+import { safeFetch } from './_safeFetch.js'
 import { setCorsHeaders } from './_cors.js'
 
 // Social media domains whose HTML is login-walled / bot-blocked
@@ -37,7 +38,7 @@ function extractSocialHandle(url) {
 }
 
 async function scrapeMetadata(url) {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
@@ -76,12 +77,8 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
     try {
-        const authHeader = req.headers.authorization || req.headers.Authorization;
-        try {
-            await verifyFirebaseToken(authHeader);
-        } catch (authError) {
-            return res.status(401).json({ error: 'Unauthorized' });
-        }
+        const denied = await denyRequest(req, 'extract-idea')
+        if (denied) return res.status(denied.status).json({ error: denied.error })
         const { url, currency = 'PHP' } = req.body;
         if (!url) return res.status(400).json({ error: 'URL is required' });
 

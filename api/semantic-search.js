@@ -3,7 +3,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { generateObject } from 'ai'
 import { z } from 'zod'
 import { getCorsHeaders } from './_cors.js'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 
 export const config = {
   runtime: 'edge',
@@ -18,12 +18,12 @@ export default async function handler(req) {
   }
 
   try {
-    const authHeader = req.headers.get('Authorization') || req.headers.get('authorization')
-    try {
-      await verifyFirebaseToken(authHeader)
-    } catch (e) {
-       // Optional: enforce auth if desired, bypassing for now if not strictly needed in prototype 
-       // but typically you'd return 401 here. We'll proceed to allow guest semantic search for demo.
+    const denied = await denyRequest(req, 'semantic-search', 20)
+    if (denied) {
+      return new Response(JSON.stringify({ error: denied.error }), {
+        status: denied.status,
+        headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
+      })
     }
 
     const { query, trip } = await req.json()

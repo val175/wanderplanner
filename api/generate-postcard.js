@@ -1,6 +1,6 @@
 import { experimental_generateImage as generateImage } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { setCorsHeaders } from './_cors.js'
 
 const IMAGEN_MODELS = [
@@ -14,12 +14,8 @@ export default async function handler(req, res) {
     if (req.method === 'OPTIONS') return res.status(200).end()
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' })
 
-    const authHeader = req.headers.authorization || req.headers.Authorization
-    try {
-        await verifyFirebaseToken(authHeader)
-    } catch {
-        return res.status(401).json({ error: 'Unauthorized' })
-    }
+    const denied = await denyRequest(req, 'generate-postcard')
+    if (denied) return res.status(denied.status).json({ error: denied.error })
 
     try {
         const { tripName, city, year } = req.body

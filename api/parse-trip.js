@@ -1,7 +1,7 @@
 import { generateObject } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { z } from 'zod'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { getCorsHeaders } from './_cors.js'
 
 export const config = { runtime: 'edge' }
@@ -29,8 +29,13 @@ export default async function handler(req) {
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: getCorsHeaders(req) })
 
   try {
-    const authHeader = req.headers.get('Authorization') || req.headers.get('authorization')
-    await verifyFirebaseToken(authHeader)
+    const denied = await denyRequest(req, 'parse-trip')
+    if (denied) {
+      return new Response(JSON.stringify({ error: denied.error }), {
+        status: denied.status,
+        headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
+      })
+    }
 
     const { description } = await req.json()
     if (!description?.trim()) {

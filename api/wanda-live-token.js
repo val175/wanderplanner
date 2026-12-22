@@ -5,7 +5,7 @@
 // this project (limited preview, requires allowlisting), so we use the real key
 // directly. Restrict this key in Google Cloud Console to your production domain
 // as an additional mitigation.
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { getCorsHeaders } from './_cors.js'
 
 export const config = { runtime: 'edge' }
@@ -18,17 +18,16 @@ export default async function handler(req) {
     return new Response('Method Not Allowed', { status: 405, headers: getCorsHeaders(req) })
   }
 
-  const authHeader = req.headers.get('Authorization') || req.headers.get('authorization')
-  try {
-    await verifyFirebaseToken(authHeader)
-  } catch {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
+  const denied = await denyRequest(req, 'wanda-live-token')
+  if (denied) {
+    return new Response(JSON.stringify({ error: denied.error }), {
+      status: denied.status,
       headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
     })
   }
 
-  const apiKey = process.env.GEMINI_API_KEY
+  // Prefer a separate, restricted key: whatever is returned here is visible to users
+  const apiKey = process.env.GEMINI_LIVE_API_KEY || process.env.GEMINI_API_KEY
   if (!apiKey) {
     return new Response(JSON.stringify({ error: 'Not configured' }), {
       status: 500,

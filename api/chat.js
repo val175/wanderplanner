@@ -2,12 +2,8 @@
 import { streamText, tool, convertToModelMessages } from 'ai'
 import { z } from 'zod'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { getCorsHeaders } from './_cors.js'
-const rateLimitMap = new Map() // uid → timestamp[]
-const RATE_LIMIT = 10
-const WINDOW_MS = 60_000
-
 
 // THIS IS THE MAGIC LINE: Bypasses the 10s timeout on Vercel Hobby tier
 export const config = {
@@ -116,33 +112,10 @@ export default async function handler(req) {
     }
 
     try {
-        // Authenticate the request
-        const authHeader = req.headers.get('Authorization') || req.headers.get('authorization')
-        let userPayload
-        try {
-            userPayload = await verifyFirebaseToken(authHeader)
-        } catch (authError) {
-            console.warn('[chat] Auth failed:', authError.message)
-            return new Response(JSON.stringify({ error: authError.message }), {
-                status: 401,
-                headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
-            })
-        }
-
-        const uid = userPayload.uid
-        const now = Date.now()
-        const hits = (rateLimitMap.get(uid) || []).filter(t => now - t < WINDOW_MS)
-        if (hits.length >= RATE_LIMIT) {
-          return new Response(JSON.stringify({ error: 'Too many requests. Please wait a moment.' }), {
-            status: 429,
-            headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
-          })
-        }
-        rateLimitMap.set(uid, [...hits, now])
-
-        if (!userPayload) {
-            return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-                status: 401,
+        const denied = await denyRequest(req, 'chat')
+        if (denied) {
+            return new Response(JSON.stringify({ error: denied.error }), {
+                status: denied.status,
                 headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
             })
         }

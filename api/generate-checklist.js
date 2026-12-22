@@ -1,5 +1,5 @@
 import { callOpenRouter } from './_openrouter.js'
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { setCorsHeaders } from './_cors.js'
 
 export default async function handler(req, res) {
@@ -9,12 +9,8 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
     try {
-        const authHeader = req.headers.authorization || req.headers.Authorization;
-        try {
-            await verifyFirebaseToken(authHeader);
-        } catch (authError) {
-            return res.status(401).json({ error: 'Unauthorized' });
-        }
+        const denied = await denyRequest(req, 'generate-checklist')
+        if (denied) return res.status(denied.status).json({ error: denied.error })
 
         const { tripName, destinations, startDate, endDate } = req.body;
 

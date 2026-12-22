@@ -1,4 +1,4 @@
-import { verifyFirebaseToken } from './_auth.js'
+import { denyRequest } from './_auth.js'
 import { setCorsHeaders } from './_cors.js'
 
 export async function extractTripFromPdf(base64Content) {
@@ -124,8 +124,8 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' })
 
     try {
-        const authHeader = req.headers.authorization || req.headers.Authorization
-        await verifyFirebaseToken(authHeader)
+        const denied = await denyRequest(req, 'extract-trip-pdf')
+        if (denied) return res.status(denied.status).json({ error: denied.error })
 
         const { file } = req.body
         if (!file) {
