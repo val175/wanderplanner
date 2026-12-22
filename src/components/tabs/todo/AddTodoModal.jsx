@@ -38,7 +38,7 @@ export default function AddTodoModal({ isOpen, onClose, onAdd, travelers, status
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="✅ Create New Task">
-      <div className="p-6 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Task Description</label>
           <input
@@ -96,9 +96,9 @@ export default function AddTodoModal({ isOpen, onClose, onAdd, travelers, status
 
         <div className="pt-4 flex justify-end gap-3 border-t border-border mt-6">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={!todoData.text.trim()}>Create Task</Button>
+          <Button type="submit" disabled={!todoData.text.trim()}>Create Task</Button>
         </div>
-      </div>
+      </form>
     </Modal>
   )
 }

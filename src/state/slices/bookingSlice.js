@@ -74,7 +74,6 @@ export const bookingCases = {
   ADD_BOOKING: (state, payload) => {
     const activeTripId = state.activeTripId
     return updateTrip(state, activeTripId, trip => {
-      const travelerIds = normalizeTravelerIds(trip, payload)
       const next = {
         id: payload.id || generateId(),
         status: 'not_started',
