@@ -197,7 +197,8 @@ Use `src/components/shared/Modal.jsx` for all dialogs, drawers, and sheet-style 
 - Keep the close control inside the modal chrome instead of duplicating a separate header bar
 - Prefer the shared modal surface over custom overlays so focus handling and escape behavior stay consistent
 - Use the shared overlay opacity and content shell for any custom portal-based dialog that cannot use `Modal` directly.
-- Destructive confirmations should use `ConfirmDialog`, not a generic dialog.
+- Destructive confirmations should use `ConfirmDialog`, not a generic dialog. Prefer Undo (see Deleting Things).
+- Add/edit dialogs should be a real `<form onSubmit>` with a `type="submit"` button, so Enter works.
 
 ---
 
@@ -257,6 +258,170 @@ Empty-state guidance:
 - Keep the composition centered and short.
 - Use `action` for the primary CTA, and `wandaPrompt` when Wanda can help users move forward.
 - Prefer this shared block over inventing a one-off hero or helper message inside each tab.
+
+---
+
+## Text Colours and Contrast
+
+Small text must reach a 4.5:1 contrast ratio. `text-accent`, `text-success`, `text-info`, `text-warning` and `text-danger` therefore use `--text-color-*` tokens in `src/index.css`: darker than the matching `bg-*` / `border-*` colour in light mode, lighter in dark mode.
+
+- Don't fade text with `text-text-muted/60` and similar. Muted is already the lightest readable grey.
+- Every icon-only button needs an `aria-label`, and so does every `Select` without a linked label.
+- Controls that appear on hover must also appear on keyboard focus and on touch.
+- White text on `bg-accent` is 3.1:1, below the standard. It is a known brand exception for buttons.
+
+---
+
+## Mobile Floating Button
+
+Each tab's main action on phones is a `MobileFab` (`src/components/shared/MobileFab.jsx`). It sits to the left of the Wanda button; don't position one by hand, or the two will overlap. Pair it with a `hidden md:inline-flex` button in the `TabHeader`.
+
+---
+
+## Deleting Things
+
+Delete straight away and offer Undo, using `deleteWithUndo(action, name)` from `src/hooks/useUndoableDelete.js`. Undo keeps edits made after the delete, including other people's. Use `ConfirmDialog` only where Undo can't restore everything, such as deleting a trip or a poll.
+
+---
+
+## Tables
+All tables (e.g., Budget Spending Log, Bookings Table, Packing Table) must follow these strict style rules to maintain a lightweight, spreadsheet-like feel:
+- **Container**: Wrap the table in a `<Card className="overflow-hidden">` with an inner `<div className="overflow-x-auto scrollbar-thin">`. The Card provides the border, background, and the outer breathing room.
+- **Surface Borders**: All table/kanban/calendar primary surfaces must use `border border-border` (never `/10` or `/50`) so tabs share the same visual weight.
+- **Headers (`<th>`)**: `px-2 py-2 text-xs font-semibold uppercase tracking-widest text-text-muted`. No background colors.
+- **Rows (`<tr>`)**: `border-t border-border/20 hover:bg-bg-hover transition-colors`.
+- **Cells (`<td>`)**: `px-2 py-3 align-middle text-sm`. No vertical borders (`border-r`) between columns.
+- **Inputs (`EditableText`)**: Add `inputClassName="w-full"` on every table cell `EditableText` so the input stays within its column width. Amounts should always be formatted via `formatCurrency`.
+- **No Horizontal Scroll**: Adding or modifying columns must **never** introduce a horizontal scrollbar. For `table-fixed` tables, the **`<th>` header width is the binding constraint** — the browser locks every column to the header width and clips any `<td>` content that exceeds it. The `<td>` width attribute is only a hint in this mode. **Both `<th>` and `<td>` must use the same width value.** Action columns containing icons (pencil, trash, toggle) must declare `w-[80px]` on both the `<th>` and `<td>` (custom table), or `size: 72` (TanStack Table column def). For flex-based list layouts (e.g. TodoTab), the header spacer `<div>` must match the corresponding item action `<div>` width exactly. Never use `w-10` or `w-[40px]` for any action column that holds two icons — minimum is `w-[80px]`.
+- **Row Edit Mode (CitiesTab Standard)**: All table rows use a **row-level edit mode** triggered by the pencil icon — NOT per-column inline editing via `EditableText`. In view mode, cells display static text. Clicking the pencil replaces the entire `<tr>` with input fields and shows Check/X buttons. This requires: `isEditing` + `editData` state per row component; `startEdit()` copies current values to `editData`; `saveEdit()` calls `onUpdate` and exits edit mode; `onKeyDown` handles Enter (save) and Escape (cancel). Import `{ Pencil, Check, X }` from `lucide-react` in any table tab using this pattern.
+- **Grouped Tables (e.g., Itinerary)**: For tables broken into collapsible groups, the outer container may use standard card-like classes (`border border-border rounded-[var(--radius-md)] overflow-hidden bg-bg-card`) with a custom stylized header instead of `Card`. The internal `<table>` structure, headers, and rows must still adhere strictly to the design rules above.
+
+### Mobile Table-to-Card Pattern
+For tabs with data tables (`BookingsTable`, Spending Log in `BudgetTab`, Packing List, Cities), wrap the desktop `<table>` / `<Card>` in `hidden md:block` and add a mobile-only sibling card list:
+
+```jsx
+{/* Mobile card view */}
+<div className="flex flex-col gap-3 md:hidden">
+  {data.map(item => (
+    <div key={item.id} className="bg-bg-card border border-border p-3 rounded-[var(--radius-md)]">
+      {/* Card content — reuse sub-components from the table column definitions */}
+    </div>
+  ))}
+</div>
+
+{/* Desktop table view */}
+<Card className="hidden md:block overflow-hidden">
+  {/* Original table unchanged */}
+</Card>
+```
+
+**Rules:**
+- Mobile cards map the same `data` array the table uses — never fetch or derive data differently
+- Reuse existing sub-components (e.g. `PackedCheckbox`, `CategoryPill`) inside the card layout — they already handle touch sizing
+- Delete buttons are always visible on cards (not `opacity-0 group-hover:opacity-100` like table rows)
+
+---
+
+## Common Patterns
+
+### Qty Steppers (+ / − micro-buttons)
+Increment/decrement icon buttons (e.g. in packing qty, seat counts) must use:
+- `w-5 h-5 rounded-[var(--radius-sm)]` — **not** `rounded-full`. Circular + and − buttons feel out of place.
+- `bg-bg-secondary hover:bg-bg-hover text-text-muted hover:text-text-primary transition-colors`.
+
+### Category / Tag Pills
+Inline category labels (e.g. packing category, booking type) use a **single neutral style** — do not apply per-category hardcoded colors (avoid `bg-cyan-500/10 text-cyan-600` etc.).
+- **Classes**: `inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-pill)] text-xs font-medium border border-border bg-bg-secondary text-text-secondary hover:bg-bg-hover`
+- The emoji + label inside provides sufficient visual distinction without color coding.
+
+**Exception — ItineraryTab Only:** Activity cards/blocks in the Itinerary tab (table rows, kanban cards, and calendar blocks) may use per-category tinted backgrounds and borders for fast scanning. This exception does **not** apply to generic category/tag pills elsewhere in the app.
+
+### View Toggles
+When a tab offers multiple layouts (e.g. Table vs Board, Grid vs Table), the standard toggle control must look like this:
+- **Container**: `flex bg-bg-secondary p-0.5 rounded-[var(--radius-md)] border border-border shrink-0`
+- **Inactive Button**: `px-3 py-1 text-xs font-medium rounded-[var(--radius-sm)] transition-colors flex items-center gap-1.5 text-text-muted hover:text-text-secondary`
+- **Active Button**: `px-3 py-1 text-xs font-medium rounded-[var(--radius-sm)] transition-colors flex items-center gap-1.5 bg-bg-card text-accent shadow-sm`
+
+### Assigned Avatar Standard
+When displaying a traveler in a table column (e.g., "Assigned" or "Payer"), follow the `<AvatarCircle> <FirstName>` pattern:
+- **Component**: Use `<AvatarCircle profile={user} size={20} />` (or similar size).
+- **Label**: Display only the first name (`name.split(' ')[0]`) in a `<span>`.
+- **Styling**: `flex items-center gap-1.5`. Use `truncate` and `max-w-[80px]` on the name to prevent overflow.
+- **Color**: Name text should usually be `text-text-secondary` at `text-[12px]`.
+
+---
+
+## Inconsistency Checklist (Pre-Merge Audit)
+Before submitting a new component or UI refactor, ensure it passes this "AI Aesthetic Cleanliness" check:
+
+1. **Primitive Alignment**: Does the component use `Radix UI` primitives for popovers, selects, and modals? (No manual `getBoundingClientRect` positioning).
+2. **Token Compliance**: Are all colors using `bg-bg-*` or `text-text-*` tokens? Ensure no hardcoded `bg-blue-500` or `text-gray-400` classes exist.
+3. **Shadow Ban**: Is there **zero** usage of `shadow-*` classes? (Exceptions: standard Radix `shadow-sm` on active view toggles only).
+4. **Radii Consistency**: Are border radii using `var(--radius-*)`? Buttons/Inputs should be `md`, Modals `xl`.
+5. **Interactive Symmetry**: Do hover/focus states match the "Gold Standard" (`DatePicker`, `Button`)?
+6. **Focus Rings**: Are you using `focus:border-accent`? Avoid adding `focus:ring` unless absolutely necessary for accessibility.
+7. **Pills & Badges**: Are status/category labels using the neutral `bg-bg-secondary` style instead of vibrant colored backgrounds?
+
+---
+
+## Maps & Cartography
+
+All map-related UI must follow these standards to ensure visual coherence between the `OverviewTab` mini-map and the full-screen `WanderMapTab`.
+
+### Map Style
+- **Base style**: `mapbox://styles/mapbox/light-v11` — consistent across all map surfaces.
+- **Fog**: Always `null` (disabled). No atmospheric effects; the design language is clean and flat.
+- **Scroll zoom**: Disabled when embedded inline (e.g., `OverviewTab`). Enabled in full-screen `WanderMapTab`.
+
+### WanderPath (Route Line)
+The animated route line connecting destinations is a core brand element:
+- **Color**: `#D97757` (brand accent = `--color-accent`).
+- **Width**: `2.5px` at macro zoom, up to `3px` at micro zoom.
+- **Opacity**: `1` at macro zoom, `0.45` at micro zoom (markers remain primary).
+- **Animation**: Route lines are static by default; animations (Flow Path) are reserved for active navigation modes only.
+- **Shadow Ban**: NO `filter: drop-shadow` or `line-blur`. Contrast via color only.
+
+### Marker Anatomy (Tiered Hierarchy)
+
+#### Tier 1 — Macro View City Markers (`zoom < 8`)
+
+```
+       ┌─────────┐  ← Dark label pill
+       │  Tokyo  │    bg: #0F172A | text: white | font: 10px semibold
+       └────┬────┘    rounded: 6px
+            │  ← CSS triangle pointer (color matches border)
+       ┌────┴────┐
+       │  🇯🇵   │  ← Pin Head: w-9 h-9, rounded-full, bg-bg-card
+       └─────────┘    border-2, color-coded:
+                        Start:  #7CA2CE (blue)
+                        End:    #E58F76 (coral)
+                        Middle: #89A88F (sage)
+```
+
+- Label pill MUST use `bg-[#0F172A]` (not `bg-bg-card`) — legible over both light and dark map tiles.
+- Never use Lucide icons in pin heads; always use country flag emoji from destination data.
+
+#### Tier 2 — Micro View Activity Markers (`zoom ≥ 8`)
+- **Shape**: `w-9 h-9` `bg-bg-card` `border border-border` `rounded-[var(--radius-md)]` (square, not circular).
+- **Icon**: Category emoji only (🏨 🍽️ ✈️ etc.). No Lucide icons.
+- **Hover label**: `bg-[#0F172A]` pill, `opacity-0 group-hover:opacity-100 transition-opacity`.
+- **Hover border**: transitions to `border-accent`.
+
+#### Tier 3 — Discovery Pins
+- Plain `text-xl` emoji (✨), no container.
+- `whileHover={{ scale: 1.2 }}` via Framer Motion.
+
+### Map Overlays
+- All floating controls: `bg-bg-card/90 backdrop-blur-xl border border-border`.
+- **Shadow Ban**: Zero `shadow-*` on all overlays. Border alone provides elevation signal.
+- Popups: `closeButton={false}`, `closeOnClick={false}`, `anchor="bottom-right"` to avoid covering the selected pin.
+- **Popup Container**: MUST be transparent shells for internal components; default Mapbox tips (`.mapboxgl-popup-tip`) and background containers (`.mapboxgl-popup-content`) must be disabled or set to `background: none`.
+
+### Haptics
+| Action | Haptic |
+|--------|--------|
+| Toggle a layer | `hapticSelection()` |
+| Click a pin or recenter | `hapticImpact('medium')` |
 
 ---
 

@@ -22,7 +22,7 @@ not just record. Each tab answers exactly one job (see `docs/plans/2026-03-19-tr
 - **Do not change this model without being explicitly asked.** It is a deliberate
   free-tier choice, not a default.
 - Also in use: `gemini-embedding-2-preview` (semantic search),
-  `gemini-3.1-flash-live-preview` (Wanda Live voice).
+  `gemini-3.1-flash-live-preview` (Wanda Live voice), `gemini-2.5-flash-lite` (`resolve-location`).
 
 ### API calls from the client are absolute, never relative
 The client is served from a **static host** that has no `/api` routes. Every call goes to
@@ -88,12 +88,19 @@ dnd-kit (drag/reorder) · Framer Motion · Remotion (how-to videos) · PWA via
 `vite-plugin-pwa` (`registerType: 'autoUpdate'`) · Vitest
 
 ### State
-`useReducer`, not Redux. `src/state/tripReducer.js` composes **10 domain slices** in
+`useReducer`, not Redux. `src/state/tripReducer.js` composes **9 domain slices** in
 `src/state/slices/`: itinerary, booking, budget, todo, packing, voting, cities, tripCrud,
 document. All action types are centralised in the `ACTIONS` const.
 
 Two contexts: `TripContext` (active trip + dispatch) and `ProfileContext` (user + traveler
-directory). Firestore sync via `useFirestoreTrips`; offline persistence is enabled.
+directory). Offline persistence is enabled.
+
+**Sync merges, it doesn't overwrite.** `useFirestoreTrips` → `src/sync/tripSync.js` saves in a
+transaction and three-way merges with `src/utils/tripMerge.js`, so two people can edit one trip.
+Never write a whole trip with `setDoc`, and never mutate state in a reducer: both lose edits.
+Edits made offline are still last-write-wins per top-level field.
+
+**Deletes offer Undo** through `useUndoableDelete` instead of a confirm dialog.
 
 ### Routing
 Real URLs — `/trips/:tripId/:tab` — driven by `useUrlSync` + `src/utils/urlState.js`.
@@ -117,7 +124,7 @@ This is a free-tier cost control (Google AI Studio: ~15–30 RPM, 1500 RPD). Sam
 prompt, tab-specific detail only when that tab is active. Do not reintroduce
 whole-trip-state prompts (~15k tokens/turn). Background: `docs/plans/2026-04-05-ai-free-tier-optimization.md`.
 
-Other endpoints: `extract-idea` / `extract` / `extract-trip` / `extract-trip-pdf` /
+Other endpoints: `extract-idea` / `extract` / `extract-itinerary` / `extract-trip` / `extract-trip-pdf` /
 `extract-pin` (share-link and document ingestion), `semantic-search`, `resolve-location`,
 `generate-checklist`, `generate-postcard`, `multimodal-ingest`, `parse-trip`,
 `wanda-plan-trip`, `wanda-live-token`, `budget/scan-receipt`, `cities/auto-fill`.
@@ -133,6 +140,11 @@ Other endpoints: `extract-idea` / `extract` / `extract-trip` / `extract-trip-pdf
   the joiner's own uid** to `memberIds`/`travelerIds`. Enforced in `firestore.rules`.
 - `users/{uid}.allowed` is a **UX gate only** — never treat it as the security boundary.
 - `clientErrors/` is a write-only drop box (create-only, strict key allowlist, read/update/delete false).
+- **Every `api/*.js` handler calls `denyRequest(req, endpoint)`** (`api/_auth.js`): sign-in plus a
+  per-user rate limit, counted per server instance. Fetch user-supplied URLs only with `safeFetch`
+  (`api/_safeFetch.js`), which blocks private addresses.
+- A join must carry the trip's `shareId` as `joinedWithShareId`.
+- `wanda-live-token` hands the browser a raw Gemini key. Set a restricted `GEMINI_LIVE_API_KEY`.
 - Storage API verifies **Firebase ID tokens via `jose`**, and blocks path traversal.
 - Share links created before 2026-06-10 have no `shareLinks` doc; re-copying the link from
   `ShareTripModal` backfills it.
@@ -141,19 +153,15 @@ Other endpoints: `extract-idea` / `extract` / `extract-trip` / `extract-trip-pdf
 
 ## Conventions
 
-- **Design system is canonical** — read it before building UI. ⚠️ Two copies exist:
-  root `design_system.md` (369 lines, updated 2026-04-06) is **newer** than
-  `docs/DESIGN_SYSTEM.md` (321 lines, 2026-03-15). Treat the root file as current and
-  dedupe when convenient. Includes a pre-merge inconsistency checklist and a full
-  map/cartography spec (WanderPath route line, tiered marker anatomy, haptics).
+- **Design system is canonical**: read `design_system.md` before building UI. Includes a pre-merge
+  checklist, the map/cartography spec, contrast rules and the mobile button and Undo patterns.
 - **AI output must stay editable, attributable, and reversible.** Never write AI content
   the user can't correct or undo.
 - Reduce tab switching; surface the next best action; keep the spreadsheet/Notion
   editing feel.
 - Money is always formatted — never raw floats.
-- Tests: `npm test` (Vitest). Coverage is intentionally thin and targeted at money and URL
-  logic: `splitwise.test.js`, `budgetSlice.test.js`, `urlState.test.js`. Changes to
-  splitting, budget math, or URL state should extend these.
+- Tests: `npm test` (Vitest). Covers money, URL state, sync and merging, undo, the trip slices, and
+  the API guards. Changes to any of those should extend the matching `*.test.js`.
 - QA: `.agents/skills/wanderplan-tester/SKILL.md` is a product-sense audit skill
   (incl. the "Potato Test" for Wanda's playful-but-not-overeager balance).
 
@@ -167,4 +175,4 @@ npm test         # vitest run
 
 Env: copy `.env.example` → `.env.local`. Client needs the `VITE_FIREBASE_*` set,
 `VITE_MAPBOX_PART2`, `VITE_STORAGE_API_URL=https://api.vlbonite.co`.
-Server needs `GEMINI_API_KEY` (set in Vercel). Firebase project: `wanderplanner-dbee7`.
+Server needs `GEMINI_API_KEY` (set in Vercel), optionally `GEMINI_LIVE_API_KEY` for voice. Firebase project: `wanderplanner-dbee7`.

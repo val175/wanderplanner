@@ -14,7 +14,7 @@ them with zero setup:
 | `CLAUDE.md` | **Auto-loaded operating context** — rules, deploy topology, traps. The single most important file. |
 | `docs/HANDOFF.md` | State of play: what shipped, where the roadmap stands, open debt |
 | `docs/TEAM_PLAN_MIGRATION.md` | This file |
-| `design_system.md` | Canonical design system (newer of the two copies) |
+| `design_system.md` | Canonical design system |
 | `docs/plans/*.md` | 10 design + implementation plans, incl. the 15-idea roadmap |
 | `.agents/skills/wanderplan-tester/SKILL.md` | Product-sense QA audit skill |
 | `.claude/launch.json` | Dev server config (`Wanderplan Dev` on :5173, `Mockup` on :3457) |

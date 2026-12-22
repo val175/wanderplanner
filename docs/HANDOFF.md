@@ -81,8 +81,6 @@ Full table with complexity and model-fit: `docs/plans/2026-03-19-trip-planning-r
 
 ## Open threads / known debt
 
-- **Duplicate design system.** Root `design_system.md` (369 lines, 2026-04-06) vs
-  `docs/DESIGN_SYSTEM.md` (321 lines, 2026-03-15). Root is newer; they've diverged. Pick one.
 - **Two paths produce the served bundle.** `dist/` is committed on purpose — `.gitignore`
   explicitly keeps it ("committed so Hostinger can deploy without a build step") and
   several commits exist purely to rebuild it (`b03c8987`, `e43dc204`). *Also*, the GH Action
