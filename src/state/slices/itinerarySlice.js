@@ -63,11 +63,16 @@ export const itineraryCases = {
         const explicitParticipantIds = Array.isArray(payload.activity?.participantIds)
           ? payload.activity.participantIds.filter(Boolean)
           : []
+        const existing = d.activities || []
+        // Inserted between two activities: start when the previous one ends, so
+        // sorting by time keeps it where the user put it
+        const prevActivity = typeof payload.index === 'number' ? existing[payload.index - 1] : null
+        const nextActivity = typeof payload.index === 'number' ? existing[payload.index] : null
+        const defaultTime = prevActivity?.endTime || prevActivity?.time || nextActivity?.time || '09:00'
         const newActivity = {
-          id: `act-${Date.now()}`,
-          time: '09:00 AM',
+          id: generateId(),
+          time: defaultTime,
           duration: 60,
-          endTime: '10:00 AM',
           category: 'other',
           name: 'New Activity',
           location: '',
@@ -81,7 +86,7 @@ export const itineraryCases = {
         if (!newActivity.endTime && newActivity.time) {
           newActivity.endTime = addMinutesToTime(newActivity.time, newActivity.duration || 60)
         }
-        const newActivities = [...(d.activities || [])]
+        const newActivities = [...existing]
         if (typeof payload.index === 'number') {
           newActivities.splice(payload.index, 0, newActivity)
         } else {
@@ -191,23 +196,7 @@ export const itineraryCases = {
         return d
       })
 
-      return {
-        ...trip,
-        itinerary: finalItin,
-        destinations: (trip.destinations || []).map((d, i) => {
-          if (i === payload.index) {
-            return {
-              ...d,
-              city: payload.city,
-              country: payload.country,
-              flag: payload.flag,
-              lat: payload.lat,
-              lng: payload.lng,
-            }
-          }
-          return d
-        }),
-      }
+      return { ...trip, itinerary: finalItin }
     })
   },
 

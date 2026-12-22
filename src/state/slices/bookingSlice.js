@@ -1,5 +1,6 @@
 import { generateId, localISODate } from '../../utils/helpers'
 import { updateTrip, STATUS_CYCLE } from '../reducerUtils'
+import { recomputeBudgetActuals, resolveToBudgetName } from '../../utils/budgetActuals'
 
 function normalizeTravelerIds(trip, booking = {}) {
   const explicit = Array.isArray(booking.travelerIds)
@@ -16,66 +17,57 @@ function normalizeTravelerIds(trip, booking = {}) {
 
 /**
  * Unifies booking-budget synchronization logic.
- * Handles adding/removing expenses based on booking status transitions.
+ * Adds, updates or removes the booking's expense as its status and cost change.
  * Modifies nextBooking (if needed) and returns updated trip fields.
  */
 export function syncBookingBudget(trip, prev, next, actorId = null) {
+  const costOf = (b) => Number(b?.cost || b?.amountPaid || 0)
   let spendingLog = trip.spendingLog || []
-  let budget = trip.budget || []
-  const bookingTravelerIds = normalizeTravelerIds(trip, next)
-  const bookingPaxCount = Number(next.paxCount || bookingTravelerIds.length || trip.travelers || 1)
 
   const wasConfirmed = prev?.status === 'confirmed'
   const isConfirmed = next.status === 'confirmed'
-  const prevExpenseId = prev?._expenseId
+  const cost = costOf(next)
+  const costChanged = cost !== costOf(prev)
+  const expense = prev?._expenseId && spendingLog.find(s => s.id === prev._expenseId)
 
-  // Remove stale auto-expense when un-confirming
-  if (wasConfirmed && !isConfirmed && prevExpenseId) {
-    const old = spendingLog.find(s => s.id === prevExpenseId)
-    spendingLog = spendingLog.filter(s => s.id !== prevExpenseId)
-    if (old) {
-      budget = budget.map(b =>
-        b.name === old.category
-          ? { ...b, actual: Math.max(0, (b.actual || 0) - old.amount) }
-          : b
-      )
-    }
+  if (wasConfirmed && prev._expenseId && (!isConfirmed || (costChanged && cost <= 0))) {
+    // No longer confirmed, or no longer costs anything
+    spendingLog = spendingLog.filter(s => s.id !== prev._expenseId)
     delete next._expenseId
-  }
-
-  // Add expense when newly confirmed and has cost
-  const cost = Number(next.cost || next.amountPaid || 0)
-  if (!wasConfirmed && isConfirmed && cost > 0) {
-    const catName = budget.find(b =>
-      b.name?.toLowerCase() === (next.category || '').toLowerCase() ||
-      b.id === next.category
-    )?.name || next.category || 'Other'
-
-    const expId = `booking-${next.id}`
-    const entry = {
-      id: expId,
+  } else if (wasConfirmed && isConfirmed && expense) {
+    // Follow a new cost, unless someone corrected the expense or its split by hand
+    const untouched = Number(expense.amount) === costOf(prev) && !Object.keys(expense.splits || {}).length
+    if (costChanged && untouched) {
+      spendingLog = spendingLog.map(s => s.id === expense.id ? { ...s, amount: cost } : s)
+    }
+  } else if (isConfirmed && cost > 0 && (!wasConfirmed || (costChanged && !prev._expenseId))) {
+    const travelerIds = normalizeTravelerIds(trip, next)
+    const id = `booking-${next.id}`
+    spendingLog = [...spendingLog.filter(s => s.id !== id), {
+      id,
       description: next.name || 'Booking',
       amount: cost,
-      category: catName,
+      category: resolveToBudgetName(next.category || 'Other', trip.budget),
       paidBy: actorId || trip.travelerIds?.[0] || '',
-      splitBetween: bookingTravelerIds,
-      travelerIds: bookingTravelerIds,
-      paxCount: bookingPaxCount,
+      splitBetween: travelerIds,
+      travelerIds,
+      paxCount: Number(next.paxCount || travelerIds.length || trip.travelers || 1),
       splits: {},
       splitMode: 'equal',
       date: localISODate(),
       source: 'booking',
-    }
-    spendingLog = [...spendingLog, entry]
-    budget = budget.map(b =>
-      b.name === catName
-        ? { ...b, actual: (b.actual || 0) + cost }
-        : b
-    )
-    next._expenseId = expId
+    }]
+    next._expenseId = id
   }
 
-  return { spendingLog, budget }
+  return withSpendingLog(trip, spendingLog)
+}
+
+/** The spending log and budget totals to store after the log changed. */
+function withSpendingLog(trip, spendingLog) {
+  if (spendingLog === trip.spendingLog) return { spendingLog, budget: trip.budget || [] }
+  const next = recomputeBudgetActuals({ ...trip, spendingLog })
+  return { spendingLog: next.spendingLog, budget: next.budget || [] }
 }
 
 export const bookingCases = {
@@ -133,10 +125,15 @@ export const bookingCases = {
 
   DELETE_BOOKING: (state, payload) => {
     const activeTripId = state.activeTripId
-    return updateTrip(state, activeTripId, trip => ({
-      ...trip,
-      bookings: trip.bookings.filter(b => b.id !== payload),
-    }))
+    return updateTrip(state, activeTripId, trip => {
+      const expenseId = trip.bookings.find(b => b.id === payload)?._expenseId
+      return {
+        ...trip,
+        bookings: trip.bookings.filter(b => b.id !== payload),
+        // Its automatic expense goes with it, as when it's un-confirmed
+        ...(expenseId && withSpendingLog(trip, (trip.spendingLog || []).filter(s => s.id !== expenseId))),
+      }
+    })
   },
 
   CYCLE_BOOKING_STATUS: (state, payload) => {

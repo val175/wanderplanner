@@ -103,10 +103,13 @@ export const citiesCases = {
     const deletedCity = (currentTrip?.cities || []).find(c => c.id === payload)
     const deletedName = deletedCity?.city
 
+    // A trip can visit the same city twice; keep the stop while one entry remains
+    const stillListed = (currentTrip?.cities || []).some(c => c.id !== payload && c.city === deletedName)
+
     return updateTrip(state, activeTripId, trip => ({
       ...trip,
       cities: trip.cities.filter(c => c.id !== payload),
-      destinations: deletedName
+      destinations: deletedName && !stillListed
         ? (trip.destinations || []).filter(d => d.city !== deletedName)
         : trip.destinations,
     }))

@@ -22,7 +22,7 @@ export const votingCases = {
       ...trip,
       ideas: (trip.ideas || []).map(idea => {
         if (idea.id !== payload.ideaId) return idea
-        const currentVote = idea.votes[payload.userId]
+        const currentVote = idea.votes?.[payload.userId]
         const newVotes = { ...idea.votes }
         if (currentVote === payload.voteType) {
           delete newVotes[payload.userId]
@@ -88,7 +88,7 @@ export const votingCases = {
       ...trip,
       polls: (trip.polls || []).map(poll => {
         if (poll.id !== payload.pollId) return poll
-        const userVotes = poll.votes[payload.userId] || { tokens: {}, veto: null }
+        const userVotes = poll.votes?.[payload.userId] || { tokens: {}, veto: null }
         const newUserVotes = { ...userVotes, tokens: { ...userVotes.tokens } }
         if (payload.type === 'token') {
           const current = newUserVotes.tokens[payload.optionId] || 0
@@ -131,7 +131,13 @@ export const votingCases = {
       return {
         ...trip,
         polls: trip.polls.filter(p => p.id !== payload),
-        ideas: [...(trip.ideas || []), ...pollToCancel.options],
+        ideas: [
+          ...(trip.ideas || []),
+          // Options of older polls only hold a summary of the idea
+          ...pollToCancel.options
+            .filter(o => !(trip.ideas || []).some(i => i.id === o.id))
+            .map(o => ({ status: 'pending', votes: {}, createdAt: pollToCancel.createdAt, ...o })),
+        ],
       }
     })
   },

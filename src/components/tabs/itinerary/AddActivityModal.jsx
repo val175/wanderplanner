@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import Modal from '../../shared/Modal'
 import Button from '../../shared/Button'
 import TimePicker from '../../shared/TimePicker'
@@ -9,7 +9,7 @@ import { GLOBAL_CATEGORIES } from '../../../constants/categories'
 import { getConflicts } from './itineraryUtils'
 
 export default function AddActivityModal({ isOpen, onClose, itinerary, onAdd, travelers = [] }) {
-  const allTravelerIds = travelers.map(t => t.id).filter(Boolean)
+  const allTravelerIds = useMemo(() => travelers.map(t => t.id).filter(Boolean), [travelers])
   const [activityData, setActivityData] = useState({ name: '', time: '', dayId: '', duration: 60, endTime: '', participantIds: [] })
 
   useEffect(() => {
@@ -21,10 +21,14 @@ export default function AddActivityModal({ isOpen, onClose, itinerary, onAdd, tr
     }
   }, [activityData.time, activityData.duration, activityData.endTime])
 
+  // Reset only when the modal opens. Re-running on every trip or traveler change
+  // would wipe what the user is typing.
+  const wasOpenRef = useRef(false)
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setActivityData({ name: '', time: '', dayId: itinerary[0]?.id || '', duration: 60, endTime: '', participantIds: allTravelerIds })
     }
+    wasOpenRef.current = isOpen
   }, [isOpen, itinerary, allTravelerIds])
 
   const conflicts = useMemo(() => {
@@ -56,6 +60,7 @@ export default function AddActivityModal({ isOpen, onClose, itinerary, onAdd, tr
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Target Day</label>
           <Select
+            aria-label="Target day"
             value={activityData.dayId}
             onValueChange={v => setActivityData(prev => ({ ...prev, dayId: v }))}
           >
@@ -81,6 +86,7 @@ export default function AddActivityModal({ isOpen, onClose, itinerary, onAdd, tr
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">Category</label>
           <Select
+            aria-label="Category"
             value={activityData.category || 'other'}
             onValueChange={val => setActivityData(prev => ({ ...prev, category: val }))}
           >
