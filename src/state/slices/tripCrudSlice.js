@@ -1,59 +1,7 @@
 import { generateId, cloneDeep } from '../../utils/helpers'
 import { updateTrip } from '../reducerUtils'
 import { getEffectiveStatus } from '../../utils/tripStatus'
-
-// ── Budget actuals recompute ──────────────────────────────────────────────────
-// Same alias table as budgetSlice — kept in sync manually if updated.
-const BUDGET_ALIASES = [
-  ['flight',    ['flight', 'flights', 'airfare', 'airline', 'air']],
-  ['food',      ['food', 'restaurant', 'restaurants', 'dining', 'meal', 'meals', 'drinks', 'drink', 'food & drink']],
-  ['lodging',   ['lodging', 'hotel', 'accommodation', 'accommodations', 'hostel', 'resort', 'stay', 'airbnb']],
-  ['activity',  ['activity', 'activities', 'tour', 'ticket', 'tickets', 'event', 'entrance', 'admission']],
-  ['transport', ['transport', 'transportation', 'transfer', 'bus', 'train', 'taxi', 'grab', 'transit', 'car', 'ferry']],
-  ['shopping',  ['shopping', 'retail', 'store', 'mall']],
-  ['concert',   ['concert', 'music', 'show', 'festival', 'gig']],
-]
-
-function resolveToName(category, budget) {
-  if (!category) return category
-  const norm = String(category).toLowerCase().trim()
-  const exact = budget.find(b => b.name?.toLowerCase() === norm)
-  if (exact) return exact.name
-  for (const [, terms] of BUDGET_ALIASES) {
-    if (terms.includes(norm)) {
-      const matched = budget.find(b => {
-        const bNorm = b.name?.toLowerCase() ?? ''
-        return terms.some(t => bNorm === t || bNorm.includes(t))
-      })
-      if (matched) return matched.name
-    }
-  }
-  const sub = budget.find(b => {
-    const bNorm = b.name?.toLowerCase() ?? ''
-    return bNorm.includes(norm) || norm.includes(bNorm)
-  })
-  return sub ? sub.name : category
-}
-
-/**
- * Recomputes budget[].actual from the spendingLog in place.
- * Also normalises spending entry categories to the resolved budget name.
- */
-function recomputeBudgetActuals(trip) {
-  if (!trip?.budget?.length) return trip
-  const zero = Object.fromEntries(trip.budget.map(b => [b.name, 0]))
-  const spendingLog = (trip.spendingLog || []).map(entry => {
-    const resolved = resolveToName(entry.category, trip.budget)
-    if (zero[resolved] !== undefined) zero[resolved] += Number(entry.amount) || 0
-    return resolved !== entry.category ? { ...entry, category: resolved } : entry
-  })
-  // Accumulate entries whose resolved name didn't match any budget category
-  const budget = trip.budget.map(b => ({
-    ...b,
-    actual: zero[b.name] ?? b.actual ?? 0,
-  }))
-  return { ...trip, spendingLog, budget }
-}
+import { deepEqual, mergeTrip, normalizeTrip, withDocuments } from '../../utils/tripMerge'
 
 export const tripCrudCases = {
   SET_ACTIVE_TRIP: (state, payload) =>
@@ -90,6 +38,8 @@ export const tripCrudCases = {
     clone.id = newId
     clone.name = original.name + ' (Copy)'
     clone.createdAt = new Date().toISOString()
+    // Each trip needs its own invite link — a shared shareId would point at the original.
+    clone.shareId = null
     return { ...state, trips: { ...state.trips, [newId]: clone }, activeTripId: newId }
   },
 
@@ -157,27 +107,41 @@ export const tripCrudCases = {
     return { ...state, trips: { ...state.trips, [newId]: clone }, activeTripId: newId }
   },
 
-  // Replaces the entire trips map with data from a Firestore snapshot.
-  // Preserves activeTripId if the active trip still exists in the new map.
+  // Applies server versions of trips, rebasing unsaved local edits on top.
+  //   trips      — { id: server trip }
+  //   bases      — optional { id: trip } common ancestor to merge from, for when
+  //                it differs from the last applied server version (see tripSync)
+  //   deletedIds — trips that are gone from the server
+  // `state.syncBase` holds the last server version of each trip. It lives in
+  // state so that a trip and the version it was edited from always change
+  // together. Preserves activeTripId if that trip still exists.
   SET_TRIPS_FROM_FIRESTORE: (state, payload) => {
-    const { trips: newTrips, deletedIds = [] } = payload.trips
-      ? payload
-      : { trips: payload, deletedIds: [] }
+    const { trips: newTrips = {}, bases = {}, deletedIds = [] } = payload
 
     const mergedTrips = { ...state.trips }
-    // Recompute budget actuals from the spending log — fixes stale data where
-    // entries stored with category 'flight' weren't rolling into 'Flights'.
-    Object.entries(newTrips || {}).forEach(([id, trip]) => {
-      mergedTrips[id] = recomputeBudgetActuals(trip)
-    })
-    deletedIds.forEach(id => { delete mergedTrips[id] })
     const documentsByTrip = { ...(state.documentsByTrip || {}) }
-    Object.entries(newTrips || {}).forEach(([tripId, trip]) => {
-      if (trip?.documents && typeof trip.documents === 'object') {
-        documentsByTrip[tripId] = trip.documents
+    const syncBase = { ...(state.syncBase || {}) }
+
+    Object.entries(newTrips).forEach(([id, serverTrip]) => {
+      const remote = normalizeTrip(serverTrip)
+      const base = bases[id] || syncBase[id]
+      const current = state.trips[id]
+      const local = current && withDocuments(current, state.documentsByTrip?.[id])
+      const next = local && base ? mergeTrip(base, local, remote) : remote
+      // Keep object identity when nothing changed so the UI doesn't re-render
+      if (!local || !deepEqual(local, next)) {
+        mergedTrips[id] = next
+        if (next.documents && typeof next.documents === 'object') {
+          documentsByTrip[id] = next.documents
+        }
       }
+      syncBase[id] = remote
     })
-    deletedIds.forEach(id => { delete documentsByTrip[id] })
+    deletedIds.forEach(id => {
+      delete mergedTrips[id]
+      delete documentsByTrip[id]
+      delete syncBase[id]
+    })
 
     const ids = Object.keys(mergedTrips)
     const currentActiveId = state.activeTripId
@@ -193,6 +157,6 @@ export const tripCrudCases = {
       newActiveId = sortedIds[0]
     }
 
-    return { ...state, trips: mergedTrips, documentsByTrip, activeTripId: newActiveId }
+    return { ...state, trips: mergedTrips, documentsByTrip, syncBase, activeTripId: newActiveId }
   },
 }

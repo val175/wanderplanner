@@ -11,12 +11,14 @@ import {
   where,
   updateDoc,
   arrayUnion,
+  runTransaction,
 } from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { tripReducer, ACTIONS } from '../state/tripReducer'
 import { DEFAULT_TRIP } from '../data/defaultTrip'
 import { generateId } from '../utils/helpers'
 import { parseTripPath } from '../utils/urlState'
+import { createTripSync } from '../sync/tripSync'
 
 const STORAGE_KEY = 'wanderplan_data'
 const REVERSE_MIGRATION_FLAG = 'wanderplan_root_migrated'
@@ -47,6 +49,7 @@ function getInitialState() {
   return {
     trips: {},
     documentsByTrip: {},
+    syncBase: {},
     activeTripId: deepLink?.tripId || null,
     activeTab: deepLink?.tab || 'overview',
     sidebarOpen: false,
@@ -69,16 +72,71 @@ async function migrateToSharedRoot(userId) {
   return false
 }
 
+// ── Firestore access for tripSync ────────────────────────────────────────────
+function readTrip(docSnap) {
+  // 'estimate' keeps _updatedAt usable while our own write is still pending
+  const { _updatedAt, ...trip } = docSnap.data({ serverTimestamps: 'estimate' })
+  return { trip, version: _updatedAt?.toMillis?.() ?? 0 }
+}
+
+const tripIO = {
+  isOnline: () => navigator.onLine !== false,
+  create: (id, trip) =>
+    setDoc(doc(tripsRef, id), { ...trip, _updatedAt: serverTimestamp() }, { merge: true }),
+  queue: (id, fields) =>
+    updateDoc(doc(tripsRef, id), { ...fields, _updatedAt: serverTimestamp() }),
+  transact: (id, fn) => runTransaction(db, async (tx) => {
+    const ref = doc(tripsRef, id)
+    const snap = await tx.get(ref)
+    const { trip, version } = snap.exists() ? readTrip(snap) : { trip: null, version: 0 }
+    const fields = fn(trip, version)
+    if (fields) tx.update(ref, { ...fields, _updatedAt: serverTimestamp() })
+  }),
+}
+
 // ── Main hook ────────────────────────────────────────────────────────────────
 export function useFirestoreTrips(userId) {
   const [state, dispatch] = useReducer(tripReducer, null, getInitialState)
   const [firestoreLoading, setFirestoreLoading] = useState(true)
   const [pendingInvite, setPendingInvite] = useState(null)
-  const prevTripsRef = useRef({})
-  const prevDocsByTripRef = useRef({})
-  const isRemoteUpdateRef = useRef(false)
-  const syncTimeoutRef = useRef(null)
-  const pendingSyncIdsRef = useRef(new Set())
+  const stateRef = useRef(state)
+  const syncRef = useRef(null)
+
+  // ── 0. Outbound sync: local state → Firestore (see sync/tripSync) ─────────
+  // Declared before the listener so the engine exists when snapshots arrive.
+  useEffect(() => {
+    if (!userId) return
+    const sync = createTripSync({
+      io: tripIO,
+      userId,
+      getState: () => stateRef.current,
+      applyRemote: (payload) => dispatch({ type: ACTIONS.SET_TRIPS_FROM_FIRESTORE, payload }),
+      onError: (err) => {
+        console.error('[Wanderplan] Saving trip failed:', err)
+        dispatch({
+          type: ACTIONS.SHOW_TOAST,
+          payload: { message: "Your last change couldn't be saved. Check your connection and edit again to retry.", type: 'error' },
+        })
+      },
+    })
+    syncRef.current = sync
+
+    const flush = () => sync.flush()
+    const flushWhenHidden = () => { if (document.visibilityState === 'hidden') sync.flush() }
+    window.addEventListener('online', flush)
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    return () => {
+      window.removeEventListener('online', flush)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+      sync.stop()
+      syncRef.current = null
+    }
+  }, [userId])
+
+  useEffect(() => {
+    stateRef.current = state
+    syncRef.current?.localChanged()
+  }, [state.trips, state.documentsByTrip, state.syncBase])
 
   // ── 1. Real-time listener: Shared Root → local state ─────────────────────
   useEffect(() => {
@@ -87,21 +145,23 @@ export function useFirestoreTrips(userId) {
     // Query for trips where the current user is a member
     const q = query(tripsRef, where('memberIds', 'array-contains', userId))
 
+    let knownIds = null // trip ids in the previous snapshot; null before the first
+
     const unsubscribe = onSnapshot(
       q,
       async (snapshot) => {
         const tripsFromFirestore = {}
         const deletedIds = []
         snapshot.forEach((docSnap) => {
-          const { _updatedAt, deletedAt, ...trip } = docSnap.data()
-          if (deletedAt) {
+          const { trip, version } = readTrip(docSnap)
+          if (trip.deletedAt) {
             deletedIds.push(docSnap.id)
             return
           }
-          tripsFromFirestore[docSnap.id] = trip
+          tripsFromFirestore[docSnap.id] = { trip, version }
         })
 
-        const isFirstLoad = Object.keys(prevTripsRef.current).length === 0
+        const isFirstLoad = !knownIds?.length
 
         // Handle migration and seeding on first load
         if (isFirstLoad && Object.keys(tripsFromFirestore).length === 0) {
@@ -127,21 +187,13 @@ export function useFirestoreTrips(userId) {
           return
         }
 
-        // Calculate trips deleted since last snapshot
-        if (!isFirstLoad) {
-          Object.keys(prevTripsRef.current).forEach(id => {
-            if (!tripsFromFirestore[id]) {
-              deletedIds.push(id)
-            }
-          })
-        }
-
-        isRemoteUpdateRef.current = true
-        prevTripsRef.current = tripsFromFirestore
-        dispatch({
-          type: ACTIONS.SET_TRIPS_FROM_FIRESTORE,
-          payload: { trips: tripsFromFirestore, deletedIds }
+        // Trips that disappeared since the last snapshot
+        knownIds?.forEach(id => {
+          if (!tripsFromFirestore[id]) deletedIds.push(id)
         })
+        knownIds = Object.keys(tripsFromFirestore)
+
+        syncRef.current?.receive(tripsFromFirestore, deletedIds)
         setFirestoreLoading(false)
       },
       (error) => {
@@ -243,11 +295,9 @@ export function useFirestoreTrips(userId) {
 
       const updatedTrip = { ...tripData, id: pendingInvite.id, travelers: travelersCount, travelersSnapshot: newSnapshot }
 
-      // Prevent our optimistic UI injection from triggering a recursive setDoc
-      isRemoteUpdateRef.current = true
-
-      // Inject into local state immediately so UI doesn't blink while waiting for snapshot
-      dispatch({ type: ACTIONS.ADD_TRIP, payload: updatedTrip })
+      // Inject into local state immediately so UI doesn't blink while waiting for
+      // the listener. Applied as a server version so it isn't saved back.
+      dispatch({ type: ACTIONS.SET_TRIPS_FROM_FIRESTORE, payload: { trips: { [pendingInvite.id]: updatedTrip } } })
       dispatch({ type: ACTIONS.SET_ACTIVE_TRIP, payload: pendingInvite.id })
       dispatch({ type: ACTIONS.SHOW_TOAST, payload: { message: 'You joined the trip!', type: 'success' } })
       setPendingInvite(null)
@@ -262,74 +312,7 @@ export function useFirestoreTrips(userId) {
     setPendingInvite(null)
   }, [])
 
-  // ── 2. Outbound sync: local state → Firestore (trips + documents, unified) ──
-  // Writing both in one setDoc prevents a feedback loop where separate document
-  // writes trigger Firestore snapshots that set isRemoteUpdateRef, causing the
-  // trip sync (with spendingLog) to be skipped indefinitely.
-  useEffect(() => {
-    if (!userId) return
-    if (isRemoteUpdateRef.current) {
-      isRemoteUpdateRef.current = false
-      // Update prev refs so we don't re-write Firestore data on the next local change
-      prevTripsRef.current = state.trips
-      prevDocsByTripRef.current = state.documentsByTrip || {}
-      return
-    }
-
-    const currentTrips = state.trips
-    const previousTrips = prevTripsRef.current
-    const currentDocs = state.documentsByTrip || {}
-    const previousDocs = prevDocsByTripRef.current
-
-    // Collect all trip IDs where either the trip data or its documents changed
-    const idsToSync = new Set([
-      ...Object.keys(currentTrips).filter(id => currentTrips[id] !== previousTrips[id]),
-      ...Object.keys(currentDocs).filter(id => JSON.stringify(currentDocs[id]) !== JSON.stringify(previousDocs[id])),
-    ])
-
-    // Add to pending sync IDs to gather changes occurring during the debounce window
-    idsToSync.forEach(id => pendingSyncIdsRef.current.add(id))
-
-    if (pendingSyncIdsRef.current.size === 0) {
-      prevTripsRef.current = currentTrips
-      prevDocsByTripRef.current = currentDocs
-      return
-    }
-
-    if (syncTimeoutRef.current) {
-      clearTimeout(syncTimeoutRef.current)
-    }
-
-    syncTimeoutRef.current = setTimeout(() => {
-      pendingSyncIdsRef.current.forEach((id) => {
-        const tripData = currentTrips[id]
-        if (!tripData || tripData?.deletedAt) return
-        const memberIds = Array.from(new Set([
-          ...(tripData.memberIds || []),
-          ...(tripData.travelerIds || []),
-          userId
-        ]))
-        setDoc(
-          doc(tripsRef, id),
-          { ...tripData, documents: currentDocs[id] || {}, memberIds, _updatedAt: serverTimestamp() },
-          { merge: true }
-        ).catch(console.error)
-      })
-
-      Object.keys(previousTrips).forEach((id) => {
-        if (!currentTrips[id]) {
-          console.warn(`[Wanderplan] Trip ${id} deleted locally. Outbound sync no longer auto-deletes.`)
-        }
-      })
-      
-      pendingSyncIdsRef.current.clear()
-    }, 1000)
-
-    prevTripsRef.current = currentTrips
-    prevDocsByTripRef.current = currentDocs
-  }, [state.trips, state.documentsByTrip, userId])
-
-  // ── 3. Dark mode ─────────────────────────────────────────────────────────
+  // ── 2. Dark mode ─────────────────────────────────────────────────────────
   useEffect(() => {
     document.documentElement.classList.toggle('dark', state.darkMode)
     const themeColor = state.darkMode ? '#1A1918' : '#F4F2EF'
@@ -342,7 +325,7 @@ export function useFirestoreTrips(userId) {
     } catch { /* ignore */ }
   }, [state.darkMode, state.aiViewMode])
 
-  // ── 4. Toast auto-dismiss ────────────────────────────────────────────────
+  // ── 3. Toast auto-dismiss ────────────────────────────────────────────────
   useEffect(() => {
     if (state.toast.visible) {
       // Toasts with an action button (e.g. Undo) get a longer window
