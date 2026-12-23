@@ -32,6 +32,18 @@ async function requireAuth(req, res, next) {
   }
 }
 
+// Reads the trip as the caller, so firestore.rules decide: only members can.
+async function isTripMember(req, tripId) {
+  const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/trips/${tripId}?mask.fieldPaths=memberIds`
+  const res = await fetch(url, {
+    headers: { Authorization: req.headers.authorization },
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (res.ok) return true
+  if (res.status === 403 || res.status === 404) return false
+  throw new Error(`Firestore returned ${res.status}`)
+}
+
 // Trip ids are generated client-side as [a-z0-9] strings; strip anything else
 // so they can never traverse out of the uploads directory.
 function sanitizeTripId(tripId) {
@@ -89,14 +101,19 @@ app.get('/health', (req, res) => {
 // Serve static files from the uploads directory.
 // Download URLs act as capability URLs (unguessable tripId path segment);
 // never serve uploads with HTML content types to avoid stored-XSS on this host.
-app.use('/uploads', express.static(UPLOADS_DIR, {
+const staticOptions = {
   setHeaders(res, filePath) {
     if (/\.(html?|xhtml|svg|xml)$/i.test(filePath)) {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8')
     }
     res.setHeader('X-Content-Type-Options', 'nosniff')
   },
-}))
+}
+app.use('/uploads', express.static(UPLOADS_DIR, staticOptions))
+// Until 2026-12 the app sent the trip id after the file, so files landed in
+// uploads/general while their links said uploads/<tripId>. Keep those links working.
+const LEGACY_DIR = path.join(UPLOADS_DIR, 'general')
+app.use('/uploads/:tripId', express.static(LEGACY_DIR, staticOptions))
 
 // Upload endpoint
 app.post('/upload', requireAuth, upload.single('file'), (req, res) => {
@@ -104,7 +121,18 @@ app.post('/upload', requireAuth, upload.single('file'), (req, res) => {
     return res.status(400).json({ error: 'No file uploaded' })
   }
 
+  // Older app versions send the trip id after the file, too late to pick the folder
   const tripId = sanitizeTripId(req.body.tripId)
+  const tripFolder = path.join(UPLOADS_DIR, tripId)
+  if (path.resolve(req.file.destination) !== tripFolder) {
+    try {
+      fs.mkdirSync(tripFolder, { recursive: true })
+      fs.renameSync(req.file.path, path.join(tripFolder, req.file.filename))
+    } catch (error) {
+      console.error('Error moving upload:', error)
+      return res.status(500).json({ error: 'Failed to store file' })
+    }
+  }
 
   // Use the configured public base URL (set via PUBLIC_URL env var) so stored
   // download URLs are always correct, regardless of reverse-proxy host headers.
@@ -127,7 +155,7 @@ app.post('/upload', requireAuth, upload.single('file'), (req, res) => {
 })
 
 // Delete endpoint
-app.post('/delete', requireAuth, (req, res) => {
+app.post('/delete', requireAuth, async (req, res) => {
   const { path: filePath } = req.body
 
   if (!filePath || typeof filePath !== 'string') {
@@ -141,10 +169,23 @@ app.post('/delete', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Forbidden' })
   }
 
+  // Files are stored as uploads/<tripId>/<file>
+  const [tripId, fileName, ...rest] = path.relative(UPLOADS_DIR, absolutePath).split(path.sep)
+  if (!fileName || rest.length || sanitizeTripId(tripId) !== tripId) {
+    return res.status(403).json({ error: 'Forbidden' })
+  }
   try {
-    if (fs.existsSync(absolutePath)) {
-      fs.unlinkSync(absolutePath)
+    if (!(await isTripMember(req, tripId))) {
+      return res.status(403).json({ error: 'Forbidden' })
     }
+  } catch (error) {
+    console.error('Error checking trip membership:', error)
+    return res.status(503).json({ error: 'Could not check access. Please try again.' })
+  }
+
+  try {
+    const target = [absolutePath, path.join(LEGACY_DIR, fileName)].find(p => fs.existsSync(p))
+    if (target) fs.unlinkSync(target)
     res.json({ success: true, message: 'File deleted' })
   } catch (error) {
     console.error('Error deleting file:', error)

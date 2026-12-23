@@ -192,9 +192,10 @@ export async function uploadDocumentToStorage({
   const fileName = safeFileName(file.name || `${title || 'document'}.${finalPrepared.kind === 'text' ? 'txt' : finalPrepared.kind === 'pdf' ? 'pdf' : 'bin'}`)
   
   const formData = new FormData()
-  formData.append('file', finalPrepared.storageFile, fileName)
+  // The file goes last: the server picks the trip's folder as soon as it arrives
   formData.append('tripId', tripId)
   formData.append('docId', docId)
+  formData.append('file', finalPrepared.storageFile, fileName)
 
   const apiUrl = import.meta.env.VITE_STORAGE_API_URL || 'http://localhost:3001'
   const response = await fetch(`${apiUrl}/upload`, {
