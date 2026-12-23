@@ -52,6 +52,12 @@ Four independently deployed pieces. Knowing which one you changed determines how
 Both GitHub Actions jobs are in `.github/workflows/deploy.yml` and run in parallel on
 every push to `main`.
 
+**Vercel's free plan allows 12 Node functions, and `api/` already has 12.** Every file in `api/` counts unless
+its name starts with `_` or it runs on the edge. Name helpers and tests `_like-this.test.js`; one more file
+fails the whole API deploy.
+
+Hostinger serves the `deploy` branch, not the committed `dist/`.
+
 ### The two things `git push` does NOT deploy
 
 **1. Firestore / Storage rules.** Requires:

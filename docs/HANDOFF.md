@@ -81,17 +81,14 @@ Full table with complexity and model-fit: `docs/plans/2026-03-19-trip-planning-r
 
 ## Open threads / known debt
 
-- **Two paths produce the served bundle.** `dist/` is committed on purpose — `.gitignore`
-  explicitly keeps it ("committed so Hostinger can deploy without a build step") and
-  several commits exist purely to rebuild it (`b03c8987`, `e43dc204`). *Also*, the GH Action
-  builds fresh and publishes `./dist` to the `deploy` branch. Worth confirming which one
-  Hostinger actually serves, because a stale committed `dist/` could mask a good CI build
-  (or vice versa). Until that's settled, rebuild `dist/` when you ship client changes.
+- **The committed `dist/` is unused.** Hostinger serves the `deploy` branch that the GH Action
+  builds: after the 2026-12-23 push the live site matched that branch, not `dist/`. No need to
+  rebuild `dist/` any more; it can be removed from git and added to `.gitignore`.
 - **Firebase web config is hardcoded in `.github/workflows/deploy.yml`** (not in secrets).
   Web API keys aren't secrets in the Firebase model, so this isn't a breach — but
   `VITE_MAPBOX_PART2` *is* in GH secrets, so the pattern is inconsistent.
-- **Thin test coverage by design** — 3 test files, aimed at money and URL logic only.
-  Reducer slices beyond budget are untested.
+- **No tests render the UI.** Vitest covers money, URLs, sync, undo, the trip slices and the API
+  guards. Components are only checked by hand.
 - **Free-tier AI ceiling** is the real scaling constraint, not compute. Any new AI feature
   has to budget requests (~15–30 RPM, 1500 RPD). `fuse.js` client-side fuzzy search was
   specced in the free-tier plan to offload search — verify whether that landed.
