@@ -1,14 +1,14 @@
 // api/wanda-live-token.js
-// Returns the Gemini API key to authenticated users for Gemini Live sessions.
-// The key is gated behind Firebase auth — only verified users can retrieve it.
-// Note: Google's ephemeral token system (v1alpha/authTokens) returned 404 for
-// this project (limited preview, requires allowlisting), so we use the real key
-// directly. Restrict this key in Google Cloud Console to your production domain
-// as an additional mitigation.
+// Gives signed-in users a single-use Gemini token for one Wanda Live session, so
+// the real API key never reaches the browser. By default a token must be used
+// within a minute and expires after 30.
+// https://ai.google.dev/gemini-api/docs/ephemeral-tokens
 import { denyRequest } from './_auth.js'
 import { getCorsHeaders } from './_cors.js'
 
 export const config = { runtime: 'edge' }
+
+const TOKEN_URL = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens'
 
 export default async function handler(req) {
   if (req.method === 'OPTIONS') {
@@ -26,19 +26,31 @@ export default async function handler(req) {
     })
   }
 
-  // Prefer a separate, restricted key: whatever is returned here is visible to users
-  const apiKey = process.env.GEMINI_LIVE_API_KEY || process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    return new Response(JSON.stringify({ error: 'Not configured' }), {
-      status: 500,
-      headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
+  const json = (status, body) => new Response(JSON.stringify(body), {
+    status,
+    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  })
+
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) return json(500, { error: 'Not configured' })
+
+  try {
+    const res = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ uses: 1 }),
+      signal: AbortSignal.timeout(10_000),
     })
+    const { name } = res.ok ? await res.json() : {}
+    if (name) return json(200, { token: name })
+    console.error('[wanda-live-token] Token request failed:', res.status)
+  } catch (err) {
+    console.error('[wanda-live-token] Token request failed:', err.message)
   }
 
-  // Since ephemeral tokens are 404 for this project, just return the real API key
-  // gated behind Firebase auth as a pragmatic workaround.
-  return new Response(JSON.stringify({ token: apiKey }), {
-    status: 200,
-    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
-  })
+  // Never fall back to GEMINI_API_KEY: users can see whatever is returned here.
+  // GEMINI_LIVE_API_KEY is an optional spare key that is restricted for this purpose.
+  const spareKey = process.env.GEMINI_LIVE_API_KEY
+  if (spareKey && spareKey !== apiKey) return json(200, { token: spareKey })
+  return json(502, { error: 'Voice is unavailable right now' })
 }

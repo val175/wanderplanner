@@ -188,7 +188,7 @@ export function useWandaLive() {
     silentGainRef.current = silentGain
 
     // Step 4: Open Gemini Live session
-    // Uses v1beta (not v1alpha) since we're using the real API key, not an ephemeral token
+    // The token is single-use, so fetch a new one for every connection
     const openLiveSession = async () => {
       if (!isActiveRef.current) return
       const model = LIVE_MODELS[0]
