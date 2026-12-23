@@ -22,7 +22,8 @@ All design tokens are CSS custom properties defined in the global stylesheet. Us
 | `var(--color-text-secondary)` | Secondary/supporting text |
 | `var(--color-text-muted)` | Labels, placeholders, captions |
 | `var(--color-border)` | Borders, dividers |
-| `var(--color-accent)` | Brand accent (buttons, active states, highlights) |
+| `var(--color-accent)` | Brand accent for borders, icons, charts and the map |
+| `var(--background-color-accent)` | Darker accent for `bg-accent` fills such as buttons |
 | `var(--color-danger)` | Destructive actions, error states |
 
 In Tailwind, these are surfaced as: `text-text-primary`, `bg-bg-card`, `border-border`, `text-accent`, etc.
@@ -268,7 +269,8 @@ Small text must reach a 4.5:1 contrast ratio. `text-accent`, `text-success`, `te
 - Don't fade text with `text-text-muted/60` and similar. Muted is already the lightest readable grey.
 - Every icon-only button needs an `aria-label`, and so does every `Select` without a linked label.
 - Controls that appear on hover must also appear on keyboard focus and on touch.
-- White text on `bg-accent` is 3.1:1, below the standard. It is a known brand exception for buttons.
+- `bg-accent` and `bg-danger` use `--background-color-*` tokens, dark enough for white text (4.8:1 and up). Don't put text on `bg-[var(--color-accent)]`: the brand orange is only 3.1:1.
+- Danger is redder than the accent, so a delete button never looks like the main button.
 
 ---
 

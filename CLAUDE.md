@@ -98,7 +98,9 @@ directory). Offline persistence is enabled.
 **Sync merges, it doesn't overwrite.** `useFirestoreTrips` → `src/sync/tripSync.js` saves in a
 transaction and three-way merges with `src/utils/tripMerge.js`, so two people can edit one trip.
 Never write a whole trip with `setDoc`, and never mutate state in a reducer: both lose edits.
-Edits made offline are still last-write-wins per top-level field.
+Edits also go into an outbox on the device (`src/sync/outbox.js`) before each save, so offline edits
+merge on reconnect or on the next visit. Each save adds an id to the trip's `lastSaves`, which stops a
+save from being applied twice: don't remove that field or write it anywhere else.
 
 **Deletes offer Undo** through `useUndoableDelete` instead of a confirm dialog.
 
@@ -144,8 +146,11 @@ Other endpoints: `extract-idea` / `extract` / `extract-itinerary` / `extract-tri
   per-user rate limit, counted per server instance. Fetch user-supplied URLs only with `safeFetch`
   (`api/_safeFetch.js`), which blocks private addresses.
 - A join must carry the trip's `shareId` as `joinedWithShareId`.
-- `wanda-live-token` hands the browser a raw Gemini key. Set a restricted `GEMINI_LIVE_API_KEY`.
-- Storage API verifies **Firebase ID tokens via `jose`**, and blocks path traversal.
+- `wanda-live-token` gives the browser a single-use Gemini token, never `GEMINI_API_KEY`.
+  `GEMINI_LIVE_API_KEY` is an optional spare for when tokens fail; the browser sees it, so restrict it.
+- Storage API verifies **Firebase ID tokens via `jose`**, and blocks path traversal. `/delete` also checks
+  with Firestore that the caller is a member of the trip in the path. Uploaded files open for anyone with the link.
+- A duplicated trip is private to whoever duplicated it: no members, share link or stored files carry over.
 - Share links created before 2026-06-10 have no `shareLinks` doc; re-copying the link from
   `ShareTripModal` backfills it.
 
@@ -175,4 +180,4 @@ npm test         # vitest run
 
 Env: copy `.env.example` → `.env.local`. Client needs the `VITE_FIREBASE_*` set,
 `VITE_MAPBOX_PART2`, `VITE_STORAGE_API_URL=https://api.vlbonite.co`.
-Server needs `GEMINI_API_KEY` (set in Vercel), optionally `GEMINI_LIVE_API_KEY` for voice. Firebase project: `wanderplanner-dbee7`.
+Server needs `GEMINI_API_KEY` (set in Vercel), optionally `GEMINI_LIVE_API_KEY` as a spare for voice. Firebase project: `wanderplanner-dbee7`.
