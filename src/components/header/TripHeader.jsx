@@ -2,7 +2,7 @@ import { useMemo, useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import AnimatedNumber from '../shared/AnimatedNumber'
 import { TRIP_EMOJIS } from '../../constants/emojis'
-import { db } from '../../firebase/config'
+import { auth, db } from '../../firebase/config'
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import ProgressRing from '../shared/ProgressRing'
 import AvatarCircle from '../shared/AvatarCircle'
@@ -515,7 +515,7 @@ function HeaderOptionsDropdown({ trip, dispatch, isReadOnly, onRenameRequest }) 
   const handleShare = () => { setShowShareModal(true) }
   const handleRename = () => { onRenameRequest() }
   const handleDuplicate = () => {
-    dispatch({ type: ACTIONS.DUPLICATE_TRIP, payload: trip.id })
+    dispatch({ type: ACTIONS.DUPLICATE_TRIP, payload: { id: trip.id, userId: auth.currentUser?.uid } })
     showToast('Trip duplicated')
   }
   const handleDeleteConfirm = async () => {

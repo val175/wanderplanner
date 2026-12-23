@@ -30,17 +30,34 @@ export const tripCrudCases = {
     }
   },
 
-  DUPLICATE_TRIP: (state, payload) => {
-    const original = state.trips[payload]
-    if (!original) return state
+  // The copy is private to whoever made it: nobody else asked to join a new trip
+  DUPLICATE_TRIP: (state, { id, userId }) => {
+    const original = state.trips[id]
+    if (!original || !userId) return state
     const newId = generateId()
-    const clone = cloneDeep(original)
+    const clone = cloneDeep(withDocuments(original, state.documentsByTrip?.[id]))
     clone.id = newId
     clone.name = original.name + ' (Copy)'
     clone.createdAt = new Date().toISOString()
     // Each trip needs its own invite link — a shared shareId would point at the original.
     clone.shareId = null
-    return { ...state, trips: { ...state.trips, [newId]: clone }, activeTripId: newId }
+    delete clone.joinedWithShareId
+    delete clone.lastSaves
+    clone.memberIds = [userId]
+    clone.travelerIds = [userId]
+    clone.travelers = 1
+    clone.travelersSnapshot = (original.travelersSnapshot || []).filter(s => s.id === userId)
+    // The files still belong to the original, so deleting a document from the
+    // copy must not delete the file (storagePath) or the original's entry (tripId).
+    clone.documents = Object.fromEntries(
+      Object.entries(clone.documents).map(([docId, d]) => [docId, { ...d, tripId: newId, storagePath: '' }])
+    )
+    return {
+      ...state,
+      trips: { ...state.trips, [newId]: clone },
+      documentsByTrip: { ...(state.documentsByTrip || {}), [newId]: clone.documents },
+      activeTripId: newId,
+    }
   },
 
   RENAME_TRIP: (state, payload) =>
