@@ -19,6 +19,7 @@ import { DEFAULT_TRIP } from '../data/defaultTrip'
 import { generateId } from '../utils/helpers'
 import { parseTripPath } from '../utils/urlState'
 import { createTripSync } from '../sync/tripSync'
+import { createOutbox } from '../sync/outbox'
 
 const STORAGE_KEY = 'wanderplan_data'
 const REVERSE_MIGRATION_FLAG = 'wanderplan_root_migrated'
@@ -107,7 +108,7 @@ export function useFirestoreTrips(userId) {
   useEffect(() => {
     if (!userId) return
     const sync = createTripSync({
-      io: tripIO,
+      io: { ...tripIO, outbox: createOutbox(userId) },
       userId,
       getState: () => stateRef.current,
       applyRemote: (payload) => dispatch({ type: ACTIONS.SET_TRIPS_FROM_FIRESTORE, payload }),
