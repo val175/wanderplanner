@@ -91,11 +91,17 @@ body {
 
   /* Text versions of the colours above. The fills are too light to read as small
      text; these reach 4.5:1 on cards and on the canvas. */
-  --text-color-accent: #B04E2A;
+  --text-color-accent: #A94A27;
   --text-color-success: #566940;
   --text-color-info: #33678F;
   --text-color-warning: #856206;
   --text-color-danger: #AD4E2C;
+
+  /* Fill versions for `bg-*`: dark enough for white text on top. Danger is redder,
+     so a delete button never looks like the main button. */
+  --background-color-accent: #B75430;
+  --background-color-accent-hover: #9F4725;
+  --background-color-danger: #B3362B;
 
   --color-concert-dark: #141413;
   --color-concert-red: #8B0000;
@@ -533,7 +539,11 @@ body {
   --color-bg-secondary: #1C1C1A;
   --color-text-primary: #FAF9F5;
   --color-text-secondary: #D4D1C7;
+  --color-text-muted: #A5A39A;
   --color-accent: #DC2626;
+  --text-color-accent: #F87171;
+  --background-color-accent: #DC2626;
+  --background-color-accent-hover: #B91C1C;
   --color-border: #2A2A28;
 }
 

@@ -414,7 +414,7 @@ function AuthenticatedApp({ user, signOutUser }) {
     <TripContext.Provider value={{ state, dispatch, activeTrip, sortedTrips, showToast, signOutUser, isReadOnly, effectiveStatus }}>
       <div className="flex h-dvh overflow-hidden bg-bg-primary text-text-secondary antialiased">
         {isOffline && (
-          <div className="fixed top-0 left-0 right-0 z-[10000] bg-orange-500 text-white text-[11px] font-semibold px-4 py-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-center shadow-md animate-fade-in">
+          <div className="fixed top-0 left-0 right-0 z-[10000] bg-accent text-white text-[11px] font-semibold px-4 py-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-center shadow-md animate-fade-in">
             Offline Mode: Working locally (changes will sync when reconnected)
           </div>
         )}

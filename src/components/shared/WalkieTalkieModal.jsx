@@ -72,7 +72,7 @@ export default function WalkieTalkieModal() {
   const statusLabel = (() => {
     if (error) return { text: error, color: 'text-red-400' }
     if (isSpeaking) return { text: 'Wanda is speaking', color: 'text-[var(--color-text-muted)]' }
-    if (isListening) return { text: 'Listening', color: 'text-[var(--color-accent)] animate-pulse' }
+    if (isListening) return { text: 'Listening', color: 'text-accent animate-pulse' }
     if (isConnected) return { text: 'Connected', color: 'text-[var(--color-text-muted)]' }
     return { text: 'Tap the mic to start', color: 'text-[var(--color-text-muted)]' }
   })()
@@ -166,7 +166,7 @@ export default function WalkieTalkieModal() {
             onClick={handleMicPress}
             className={`relative z-10 w-[72px] h-[72px] rounded-full flex items-center justify-center transition-all shadow-lg ${
               isConnected
-                ? 'bg-[var(--color-accent)] text-white scale-105'
+                ? 'bg-accent text-white scale-105'
                 : 'bg-[var(--color-bg-secondary)] border-2 border-[var(--color-border)] text-[var(--color-text-secondary)]'
             }`}
           >

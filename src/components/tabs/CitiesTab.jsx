@@ -28,7 +28,7 @@ function AddCityModal({ isOpen, onClose, onAdd }) {
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="📍 Add New City">
-      <div className="p-6 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-text-muted uppercase tracking-wider">City Name</label>
           <div className="flex items-center gap-3">
@@ -62,11 +62,11 @@ function AddCityModal({ isOpen, onClose, onAdd }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!cityData.city.trim()}>
+          <Button type="submit" disabled={!cityData.city.trim()}>
             Add City
           </Button>
         </div>
-      </div>
+      </form>
     </Modal>
   )
 }

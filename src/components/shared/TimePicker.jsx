@@ -138,7 +138,7 @@ export default function TimePicker({
                   style={{
                     display: 'block', width: '100%', padding: '7px 0', textAlign: 'center',
                     fontSize: 14, cursor: isDimmed ? 'default' : 'pointer',
-                    color: hr === selH ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                    color: hr === selH ? 'var(--text-color-accent)' : 'var(--color-text-secondary)',
                     fontWeight: hr === selH ? 600 : 400,
                     background: 'transparent', border: 'none', transition: 'background 100ms',
                     scrollSnapAlign: 'center',
@@ -173,7 +173,7 @@ export default function TimePicker({
                   style={{
                     display: 'block', width: '100%', padding: '7px 0', textAlign: 'center',
                     fontSize: 14, cursor: isDimmed ? 'default' : 'pointer',
-                    color: mn === selM ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                    color: mn === selM ? 'var(--text-color-accent)' : 'var(--color-text-secondary)',
                     fontWeight: mn === selM ? 600 : 400,
                     background: 'transparent', border: 'none', transition: 'background 100ms',
                     scrollSnapAlign: 'center',
@@ -201,7 +201,7 @@ export default function TimePicker({
                   style={{
                     display: 'block', width: '100%', padding: '7px 0', textAlign: 'center',
                     fontSize: 14, cursor: isDimmed ? 'default' : 'pointer',
-                    color: p === selPeriod ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                    color: p === selPeriod ? 'var(--text-color-accent)' : 'var(--color-text-secondary)',
                     fontWeight: p === selPeriod ? 600 : 400,
                     background: 'transparent', border: 'none', transition: 'background 100ms',
                     opacity: isDimmed ? 0.3 : 1,

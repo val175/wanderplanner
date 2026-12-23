@@ -514,7 +514,8 @@ export default function CityCombobox({
 
   const handleKeyDown = (e) => {
     if (e.key === 'Escape') { setOpen(false); return }
-    if (e.key === 'Enter' && suggestions.length > 0) {
+    // Once a city is picked the list is closed, and Enter submits the form
+    if (e.key === 'Enter' && open && suggestions.length > 0) {
       e.preventDefault()
       commitSelection(suggestions[0])
     }
