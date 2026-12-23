@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import Modal from '../../shared/Modal'
 import Button from '../../shared/Button'
 import TimePicker from '../../shared/TimePicker'
@@ -7,6 +7,7 @@ import TravelerMultiSelect from '../../shared/TravelerMultiSelect'
 import { addMinutesToTime, formatDate } from '../../../utils/helpers'
 import { GLOBAL_CATEGORIES } from '../../../constants/categories'
 import { getConflicts } from './itineraryUtils'
+import { useOnOpen } from '../../../hooks/useOnOpen'
 
 export default function AddActivityModal({ isOpen, onClose, itinerary, onAdd, travelers = [] }) {
   const allTravelerIds = useMemo(() => travelers.map(t => t.id).filter(Boolean), [travelers])
@@ -21,15 +22,9 @@ export default function AddActivityModal({ isOpen, onClose, itinerary, onAdd, tr
     }
   }, [activityData.time, activityData.duration, activityData.endTime])
 
-  // Reset only when the modal opens. Re-running on every trip or traveler change
-  // would wipe what the user is typing.
-  const wasOpenRef = useRef(false)
-  useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      setActivityData({ name: '', time: '', dayId: itinerary[0]?.id || '', duration: 60, endTime: '', participantIds: allTravelerIds })
-    }
-    wasOpenRef.current = isOpen
-  }, [isOpen, itinerary, allTravelerIds])
+  useOnOpen(isOpen, () => {
+    setActivityData({ name: '', time: '', dayId: itinerary[0]?.id || '', duration: 60, endTime: '', participantIds: allTravelerIds })
+  })
 
   const conflicts = useMemo(() => {
     if (!activityData.dayId || !activityData.time || !activityData.endTime) return []

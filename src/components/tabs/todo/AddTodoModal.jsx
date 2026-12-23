@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Modal from '../../shared/Modal'
 import Button from '../../shared/Button'
 import Select, { SelectItem } from '../../shared/Select'
 import DatePicker from '../../shared/DatePicker'
+import { useOnOpen } from '../../../hooks/useOnOpen'
 
 export default function AddTodoModal({ isOpen, onClose, onAdd, travelers, statuses }) {
   const [todoData, setTodoData] = useState({
@@ -12,16 +13,14 @@ export default function AddTodoModal({ isOpen, onClose, onAdd, travelers, status
     status: statuses[0]?.id || 'not_started'
   })
 
-  useEffect(() => {
-    if (isOpen) {
-      setTodoData({
-        text: '',
-        assigneeId: 'unassigned',
-        dueDate: '',
-        status: statuses[0]?.id || 'not_started'
-      })
-    }
-  }, [isOpen, statuses])
+  useOnOpen(isOpen, () => {
+    setTodoData({
+      text: '',
+      assigneeId: 'unassigned',
+      dueDate: '',
+      status: statuses[0]?.id || 'not_started'
+    })
+  })
 
   const handleSubmit = (e) => {
     e?.preventDefault()

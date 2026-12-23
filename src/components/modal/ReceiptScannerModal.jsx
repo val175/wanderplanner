@@ -6,6 +6,7 @@ import Select, { SelectItem } from '../shared/Select'
 import { useTripContext } from '../../context/TripContext'
 import { useProfiles } from '../../context/ProfileContext'
 import { useTripTravelers } from '../../hooks/useTripTravelers'
+import { useOnOpen } from '../../hooks/useOnOpen'
 import { ACTIONS } from '../../state/tripReducer'
 import { buildSplits } from '../../utils/splitwise'
 import { generateId } from '../../utils/helpers'
@@ -75,15 +76,13 @@ export default function ReceiptScannerModal({ isOpen, onClose }) {
     const fileInputRef = useRef(null)
 
     // Default payer to current user or first traveler
-    useEffect(() => {
-        if (isOpen) {
-            setPayerId(currentUserProfile?.uid || travelerProfiles?.[0]?.id || activeTrip?.travelersSnapshot?.[0]?.uid || '')
-            setStep(1)
-            setIsScanning(false)
-            setPendingItems([])
-            setReceiptDocumentId('')
-        }
-    }, [isOpen, currentUserProfile?.uid, travelerProfiles, activeTrip?.travelersSnapshot])
+    useOnOpen(isOpen, () => {
+        setPayerId(currentUserProfile?.uid || travelerProfiles?.[0]?.id || activeTrip?.travelersSnapshot?.[0]?.uid || '')
+        setStep(1)
+        setIsScanning(false)
+        setPendingItems([])
+        setReceiptDocumentId('')
+    })
 
     // Loading message rotation
     useEffect(() => {

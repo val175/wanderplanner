@@ -8,6 +8,7 @@ import TravelerMultiSelect from '../shared/TravelerMultiSelect'
 import { useTripContext } from '../../context/TripContext'
 import { useProfiles } from '../../context/ProfileContext'
 import { useTripTravelers } from '../../hooks/useTripTravelers'
+import { useOnOpen } from '../../hooks/useOnOpen'
 import { ACTIONS } from '../../state/tripReducer'
 import { BOOKING_CATEGORIES } from '../../constants/tabs'
 import { generateId } from '../../utils/helpers'
@@ -51,18 +52,16 @@ export default function AddBookingModal({ isOpen, onClose, initialCategory }) {
   const [pendingUpload, setPendingUpload] = useState(null)
   const [travelerIds, setTravelerIds] = useState([])
 
-  useEffect(() => {
-    if (isOpen) {
-      setMode('input')
-      setForm({ name: '', category: toValidCategory(initialCategory), estimatedCost: '', seriesId: '' })
-      setReviewForm(null)
-      setPendingUpload(null)
-      setError(null)
-      setLoadingMsgIdx(0)
-      setIsSubmitting(false)
-      setTravelerIds(allTravelerIds)
-    }
-  }, [isOpen, initialCategory, allTravelerIds])
+  useOnOpen(isOpen, () => {
+    setMode('input')
+    setForm({ name: '', category: toValidCategory(initialCategory), estimatedCost: '', seriesId: '' })
+    setReviewForm(null)
+    setPendingUpload(null)
+    setError(null)
+    setLoadingMsgIdx(0)
+    setIsSubmitting(false)
+    setTravelerIds(allTravelerIds)
+  })
 
   useEffect(() => {
     if (mode !== 'processing') return

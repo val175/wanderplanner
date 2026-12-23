@@ -7,6 +7,7 @@ import AvatarCircle from '../../shared/AvatarCircle'
 import TravelerMultiSelect from '../../shared/TravelerMultiSelect'
 import { buildSplits } from '../../../utils/splitwise'
 import Select, { SelectItem } from '../../shared/Select'
+import { useOnOpen } from '../../../hooks/useOnOpen'
 
 export default function AddExpenseModal({ isOpen, onClose, onAdd, travelers, categories, currency = 'PHP' }) {
   const allTravelerIds = useMemo(() => travelers.map(t => t.id).filter(Boolean), [travelers])
@@ -21,19 +22,17 @@ export default function AddExpenseModal({ isOpen, onClose, onAdd, travelers, cat
   const [customShares, setCustomShares] = useState({})
 
   // Prefill check (if needed, though here it's simple state)
-  useEffect(() => {
-    if (isOpen) {
-      setExpenseData({
-        description: '',
-        amount: '',
-        category: categories[0]?.name || '',
-        paidBy: travelers[0]?.id || ''
-      })
-      setSplitMode('all')
-      setSelectedTravelerIds(allTravelerIds)
-      setCustomShares({})
-    }
-  }, [isOpen, categories, travelers, allTravelerIds])
+  useOnOpen(isOpen, () => {
+    setExpenseData({
+      description: '',
+      amount: '',
+      category: categories[0]?.name || '',
+      paidBy: travelers[0]?.id || ''
+    })
+    setSplitMode('all')
+    setSelectedTravelerIds(allTravelerIds)
+    setCustomShares({})
+  })
 
   const splitTravelerIds = splitMode === 'all'
     ? allTravelerIds
